@@ -1,0 +1,15 @@
+param([switch]$Catalog)
+$ErrorActionPreference='Stop'
+Set-Location (Split-Path $PSScriptRoot -Parent)
+& .\build.ps1 -OutDir 'artifacts\test'
+$compiler="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+$flags=@('/nologo','/target:exe','/platform:x64','/codepage:65001','/r:System.Drawing.dll','/r:System.Core.dll','/r:System.Web.Extensions.dll','/r:System.Security.dll')
+& $compiler @flags /d:TESTS /out:.tools\Checks.exe src\Data.cs src\Models.cs src\Cloud.cs src\Notes.cs src\Books.cs src\Diagrams.cs src\Literature.cs tests\Checks.cs
+if($LASTEXITCODE){throw 'Checks compilation failed'}
+$flags+='/r:System.IO.Compression.dll'
+if($Catalog){& .\.tools\Checks.exe --catalog}else{& .\.tools\Checks.exe}
+if($LASTEXITCODE){throw 'Unit tests failed'}
+& $compiler @flags /d:TESTS /r:System.Windows.Forms.dll /r:artifacts\test\Microsoft.Web.WebView2.Core.dll /r:artifacts\test\Microsoft.Web.WebView2.WinForms.dll /out:artifacts\test\Integration.exe src\*.cs tests\Integration.cs tests\Studio.cs
+if($LASTEXITCODE){throw 'WebView tests compilation failed'}
+& .\artifacts\test\Integration.exe --background
+if($LASTEXITCODE){throw 'Integration tests failed'}

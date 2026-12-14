@@ -1,0 +1,219 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Text;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Cdz {
+  public class Book {
+    public string code,subject,author,series,pattern,index;
+  }
+  public class BookRef {
+    public int paragraph,page;
+    public List<int> numbers=new List<int>();
+    public string problem="";
+    public bool Any {get{return paragraph!=0||page!=0||numbers.Count>0||problem!="";}}
+  }
+  public class Extract {
+    public string text="",problem="",diagram="";
+    public List<SourceLink> links=new List<SourceLink>();
+  }
+  public static class Books {
+    static Books(){ServicePointManager.SecurityProtocol=SecurityProtocolType.SystemDefault;}
+    const RegexOptions I=RegexOptions.IgnoreCase;
+    const string GeoBase="https://gdz.top/8-klass/geografiya/alekseev-poljarnaja-zvezda-uchebnik/";
+    const string Base="https://budu5.com";
+    public static readonly Book[] All={
+      new Book{code="math",subject="Алгебра и практикум",author="Ю. Н. Макарычев, Н. Г. Миндюк",series="8 класс",index="322",pattern=@"Алгебра 8 класс\. Макарычев, Миндюк"},
+      new Book{code="ru",subject="Русский язык",author="С. Г. Бархударов, С. Е. Крючков",series="8 класс",index="160",pattern=@"Русский язык 8 класс\. Бархударов"},
+      new Book{code="geo",subject="Геометрия",author="Л. С. Атанасян, В. Ф. Бутузов",series="7–9 классы · М34 · Базовый уровень",index="63",pattern=@"Геометрия 7[-–]9 класс\. Атанасян"},
+      new Book{code="earth",subject="География",author="А. И. Алексеев, В. В. Николина",series="8 класс · Полярная звезда",pattern=@"географии 8 класс учебник Алексеев, Николина"}
+    };
+    public static string Identify(string subject) {
+      string s=Notes.Clean(subject);
+      if(Regex.IsMatch(s,@"^(?:алгебра|практикум по математике)\b",I))return "math";
+      if(Regex.IsMatch(s,@"^геометрия\b",I))return "geo";
+      if(Regex.IsMatch(s,@"^русский язык\b",I))return "ru";
+      if(Regex.IsMatch(s,@"^география\b",I))return "earth";
+      return "";
+    }
+    const string NumberList=@"(\d{1,4}(?:(?:\s*(?:[,;–—-]|\bи\b)\s*(?:№\s*)?|\s+№\s*)\d{1,4})*)";
+    public static BookRef Parse(string task,string book){
+      string t=Notes.Clean(task).ToLowerInvariant().Replace('ё','е');
+      var info=new BookRef();
+      var page=Regex.Match(t,@"(?:^|\s)(?:с(?:тр(?:аниц[аеуы])?)?\.?)\s*(\d{1,3})\b");
+      if(page.Success){info.page=Int32.Parse(page.Groups[1].Value);t=t.Replace(page.Value," ").Trim();}
+      var para=Regex.Match(t,@"(?:параграф(?:а|у)?|§)\s*\.?\s*(\d{1,3})\b");
+      if(para.Success){info.paragraph=Int32.Parse(para.Groups[1].Value);t=t.Replace(para.Value," ").Trim();}
+      // Oral and written questions are often listed in two separate clauses.
+      bool mixed=t.Contains("устн")&&t.Contains("письмен");
+      if(mixed){
+        var chunks=Regex.Split(t,@"[.;]|(?<=устно)\s*,?\s*|(?<=письменно)\s*,?\s*");
+        t=String.Join(" ",chunks.Where(x=>!x.Contains("устно")&&x.Contains("письмен")));
+        if(String.IsNullOrWhiteSpace(t)){info.problem="Уточните номера для письменной части.";return info;}
+      }
+      var list=Regex.Matches(t,@"(?:№+|\b(?:номера?|упр(?:ажнени[яе])?|задани[яе]|задач[иауы]?|вопрос[аы]?|решить|решите|ex(?:ercise)?|письменно)\s*[\.:]?)\s*№?\s*"+NumberList);
+      if(list.Count==0&&Regex.IsMatch(t,@"^\s*[,:\-–]?\s*\d"))list=Regex.Matches(t,@"^\s*[,:\-–]?\s*"+NumberList);
+      foreach(Match m in list){
+        var part=m.Groups[1].Value;
+        int n0=0;
+        foreach(Match n in Regex.Matches(part,@"([\-–—]?)\s*(\d{1,4})")){
+          int v=Int32.Parse(n.Groups[2].Value);
+          if(v<=0||v>2500||n.Groups[1].Length>0&&(n0<=0||n0>=v||v-n0>7)){
+            info.problem="Проверьте диапазон номеров.";return info;
+          }
+          if(n.Groups[1].Length>0)for(int j=n0+1;j<v;j++)if(!info.numbers.Contains(j))info.numbers.Add(j);
+          if(!info.numbers.Contains(v))info.numbers.Add(v);
+          n0=v;
+        }
+      }
+      if(info.numbers.Count>8)info.problem="В одном разборе можно использовать до восьми номеров.";
+      if(Regex.IsMatch(task,@"\b(?:упр(?:ажнение)?\.?|№|номер|задача|задачи|вопрос(?:ы)?)\s*№?\s*\d",I)&&info.numbers.Count==0)info.problem="Нужен текст упражнения.";
+      if(info.Any&&(String.IsNullOrEmpty(book)||Regex.IsMatch(task,@"из сборника|дидактич|рабоч[аеуюй]+\s+тетрад|\bр\.?\s?т\.?\b|карточк|вариант\s*\d|другой учебник|мордкович|мерзляк|разумеев|разумовск|ладыженск|погорелов",I)))info.problem="Нужен текст из указанного пособия.";
+      return info;
+    }
+    static string Plain(string html){
+      html=Regex.Replace(html,@"(?is)<(?:script|style|noscript)\b[^>]*>.*?</(?:script|style|noscript)>"," ");
+      html=Regex.Replace(html,@"(?i)<(?:br|/p|/li)\b[^>]*>","\n");
+      html=Regex.Replace(html,@"(?i)<sup>([1234567])</sup>","^$1");
+      html=Regex.Replace(html,@"<[^>]+>","");
+      return Regex.Replace(WebUtility.HtmlDecode(html),@"[ \t\r\u00a0]+"," ").Replace("\n ","\n").Trim();
+    }
+    static bool HasBook(Book b,string html){
+      var head=Regex.Match(html,@"(?is)<h1\b[^>]*>(.*?)</h1>");
+      return head.Success&&Regex.IsMatch(Notes.Clean(Plain(head.Value)),b.pattern,I);
+    }
+    public static string FindUrl(Book book,string index,int n) {
+      if(!HasBook(book,index))return "";
+      var m=Regex.Match(index,@"href\s*=\s*""(/gdztask/view/\d+)""[^>]{0,250}title=""(?:Упражнение|Задание)\s+"+n+@""">\s*"+n+@"\s*</a>",I);
+      return m.Success?Base+m.Groups[1].Value:"";
+    }
+    static string CleanExercise(string fragment,List<string> images=null) {
+      if(Regex.IsMatch(fragment,@"<svg\b|<canvas\b|<iframe\b|<math\b|<picture\b|\bsrcset\s*=|url\s*\(",I))return "";
+      bool illustrated=fragment.IndexOf("<img",StringComparison.OrdinalIgnoreCase)>=0;
+      if(illustrated){
+        if(images==null)return "";
+        var known=new List<string>(images);
+        fragment=Regex.Replace(fragment,@"<img\s+class=""w-response""\s+src=""([^""<>]{1,140})""\s*/?>",m=>{
+          var url=Base+m.Groups[1].Value;
+          if(!Diagrams.Allowed(url))return m.Value;
+          if(!known.Contains(url))known.Add(url);
+          int index=known.IndexOf(url);
+          if(index>=Diagrams.Limit)return m.Value;
+          return " ["+Diagrams.Label(index)+"] ";
+        },I);
+        if(Regex.IsMatch(fragment,@"<img\b",I))return "";
+        images.Clear();images.AddRange(known);
+      }
+      var text=Regex.Replace(Plain(fragment),@"\n{2,}","\n").Trim();
+      if(text.Length<7||text.Length>6500||Regex.IsMatch(text,@"(?:схема на странице|см\. образец|www\.|https?://|@\w)",I))return "";
+      if(!illustrated&&Regex.IsMatch(text,@"(?:\bрис\.|по рисунку|\bчерт[её]ж|рассмотрите иллюстрацию|по таблице|по графику)",I))return "";
+      return text;
+    }
+    public static string Exercise(Book book,string html,int n,int page,int para,List<string> images=null){
+      if(!HasBook(book,html))return "";
+      if(book.code=="earth"){
+        if(para<1||!html.Contains("rel=\"canonical\" href=\""+GeoBase+para+"-"+n+"\"")||!Regex.IsMatch(html,@"2023\s*[-–]\s*2026"))return "";
+        var h=Notes.Clean(Plain(Regex.Match(html,@"(?is)<h1\b.*?</h1>").Value));
+        if(!h.StartsWith("Номер "+n+", страница ")||page!=0&&!h.StartsWith("Номер "+n+", страница "+page+" -"))return "";
+        var q=Regex.Match(html,@"(?is)<div class=""exercisetool""\s*>(.{1,18000}?)</div>");
+        if(!q.Success||!q.Value.Contains("<strong>"))return "";
+        return CleanExercise(q.Groups[1].Value);
+      }
+      var header=Regex.Match(html,@"№\s*"+n+@"\s+учебника\s+20(?:23|24|25)\s*[-–]\s*2026\s*\(стр\.\s*(\d+)\):</b>",I);
+      if(!header.Success||(page>0&&Int32.Parse(header.Groups[1].Value)!=page)||!html.Contains("/gdz/view/"+book.index+"\""))return "";
+      int start=html.IndexOf("data-audit-panel-participants=",header.Index+header.Length,StringComparison.Ordinal);
+      if(start<0||start>header.Index+800)return "";
+      start=html.IndexOf(">",start,StringComparison.Ordinal)+1;
+      int end=html.IndexOf("<hr class=\"edition-element\"",start,StringComparison.Ordinal);
+      int alternative=html.IndexOf("<h3",start,StringComparison.Ordinal);
+      if(end<0||alternative>0&&alternative<end)end=alternative;
+      if(start<1||end<start||end-start>25000)return "";
+      string part=html.Substring(start,end-start);
+      if(Regex.IsMatch(part,@"\b(?:Подсказка|Ответ|Решение)\s*</|№\s*\d+ учебника \d{4}",I))return "";
+      return CleanExercise(part,images);
+    }
+    public static bool ApprovedUrl(string url){
+      return !String.IsNullOrEmpty(url)&&Regex.IsMatch(url,@"\Ahttps://(?:budu5\.com/gdztask/view/\d+|gdz\.top/8-klass/geografiya/alekseev-poljarnaja-zvezda-uchebnik/\d+-\d+|www\.euroki\.org/gdz/ru/geografiya/8_klass/otvety-po-geografii-8-klass-alekseev-871/\d+|ru\.wikisource\.org/wiki/[\w%()/_-]+|ilibrary\.ru/text/\d+/p\.\d+/index\.html|obrazavr\.ru/literatura/teksty/shinel/|gogol-lit\.ru/gogol/text/shinel\.htm)\z");
+    }
+    static readonly Dictionary<string,string> indexes=new Dictionary<string,string>();
+    // Only the book, paragraph and exercise numbers enter the public URL.
+    public static async Task<string> Get(string url,CancellationToken cancel){
+      if(!ApprovedUrl(url)&&!Regex.IsMatch(url,@"^https://budu5\.com/gdz/view/(?:322|160|63)$"))throw new InvalidDataException();
+      return Encoding.UTF8.GetString(await Download(url,false,cancel).ConfigureAwait(false));
+    }
+    static async Task<byte[]> Download(string url,bool diagram,CancellationToken cancel){
+      if(diagram&&!Diagrams.Allowed(url))throw new InvalidDataException();
+      var req=WebRequest.CreateHttp(url);
+      req.AllowAutoRedirect=false;
+      req.AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate;
+      req.UserAgent="CdzDesk/3.0 (textbook lookup)";
+      req.Timeout=13000;
+      using(var guard=CancellationTokenSource.CreateLinkedTokenSource(cancel)){
+        guard.CancelAfter(15000);
+        using(guard.Token.Register(req.Abort))
+        using(var response=(HttpWebResponse)await req.GetResponseAsync().ConfigureAwait(false)){
+          string mime=(response.ContentType??"").Split(';')[0].Trim().ToLowerInvariant();
+          string expected=!diagram?"text/html":url.EndsWith(".png")?"image/png":"image/jpeg";
+          if(response.StatusCode!=HttpStatusCode.OK||mime!=expected||response.ContentLength>2500000)throw new IOException();
+          using(var s=response.GetResponseStream())using(var bytes=new MemoryStream()){
+            var buf=new byte[16384];int n;
+            while((n=await s.ReadAsync(buf,0,buf.Length,guard.Token).ConfigureAwait(false))>0){
+              bytes.Write(buf,0,n);if(bytes.Length>2500000)throw new IOException();
+            }
+            return bytes.ToArray();
+          }
+        }
+      }
+    }
+    public static async Task<Extract> Lookup(string code,BookRef spec,CancellationToken token){
+      var result=new Extract();
+      var b=All.FirstOrDefault(x=>x.code==code);
+      if(spec.problem!=""){result.problem=spec.problem;return result;}
+      if(b==null||spec.numbers.Count==0||b.code=="earth"&&spec.paragraph==0){
+        result.problem="Чтобы найти точное условие, нужен текст или снимок задания.";return result;
+      }
+      try{
+        string index="";
+        if(b.code!="earth"){
+          lock(indexes)indexes.TryGetValue(code,out index);
+          if(String.IsNullOrEmpty(index)){
+            index=await Get(Base+"/gdz/view/"+b.index,token);
+            if(!HasBook(b,index))throw new InvalidDataException();
+            lock(indexes)indexes[code]=index;
+          }
+        }
+        var images=new List<string>();
+        foreach(int n in spec.numbers){
+          token.ThrowIfCancellationRequested();
+          string url=b.code=="earth"?GeoBase+spec.paragraph+"-"+n:FindUrl(b,index,n);
+          if(!ApprovedUrl(url))throw new InvalidDataException();
+          string text=Exercise(b,await Get(url,token),n,spec.page,spec.paragraph,images);
+          if(text==""||result.text.Length+text.Length>7800){
+            result.problem="Проверьте № "+n+". Условие, издание или рисунок не удалось сверить. Добавьте фото страницы.";return result;
+          }
+          string label=(b.code=="earth"?"§ "+spec.paragraph+" · ":"")+"№ "+n;
+          result.text+=(result.text.Length>0?"\n\n":"")+label+"\n"+text;
+          result.links.Add(new SourceLink{title=label,url=url});
+        }
+        if(images.Count>0){
+          var pages=new List<byte[]>();
+          try{
+            foreach(var address in images){
+              token.ThrowIfCancellationRequested();
+              pages.Add(await Download(address,true,token));
+            }
+            result.diagram=await Task.Run(()=>Diagrams.Bundle(pages),token);
+          }catch(OperationCanceledException){throw;}
+           catch{token.ThrowIfCancellationRequested();result.problem="Рисунок не загрузился. Добавьте фото задания со страницы учебника.";}
+        }
+      }catch(OperationCanceledException){throw;}
+       catch(Exception){token.ThrowIfCancellationRequested();result.problem="Сайт с условием недоступен. Повторите позже или добавьте снимок.";}
+      return result;
+    }
+  }
+}

@@ -1,0 +1,199 @@
+using System;
+using System.Linq;
+using System.Collections.Generic;
+using System.Threading;
+using Cdz;
+using System.IO;
+
+static class Checks {
+  static int n;
+  static void Assert(bool t,string why){if(!t)throw new Exception(why);n++;}
+  static void Main(string[] args) {
+    var today=new DateTime(2030,12,26);
+    CheckPreferences();
+    CheckNotes(args);
+    Assert(Data.Due("27 декабря",today)==today.AddDays(1),"tomorrow");
+    Assert(Data.Due("1 января",today).Year==2031,"next year");
+    Assert(Data.Due("30 декабря",new DateTime(2031,1,1)).Year==2030,"prev year");
+    foreach(var k in new[]{"Видео","Видеоурок","Видеолекция","Тест по видео. Фильм","Сценарий темы","Видеотест","Видео к тесту","Приложение","Конспект"})Assert(!Data.IsTest(k),k);
+    var c=new Card{subject="История",count=4,date="27 декабря",url=Data.Home+"/123_normal?active_tab=homework&sidebar=homeworks_456"};
+    var detail=new Snapshot{count=4,materials=new List<Material>{
+      new Material{kind="Видео",title="Тест",status="todo",index=0},
+      new Material{kind="Видеоурок",title="Тест",status="todo",index=1},
+      new Material{kind="Тематический тест",title="Повторение",status="done",index=2},
+      new Material{kind="Кратковременный тест",title="Урок",status="todo",index=3}}};
+    var s=Data.FromCard(c,detail,today);
+    Assert(s.Count==1&&s[0].title=="Урок"&&s[0].index==3,"mixed");
+    Assert(Data.Merge(s,new Item[0],new HashSet<string>(),true,today).Single().stale,"partial");
+    Assert(!Data.Merge(s,new Item[0],new HashSet<string>(),false,today).Any(),"empty");
+    var q=new Question{body="Реши 3(x-2)=15. Выбери ответ.",mode="one",options=new List<string>{"3","5","7","9"}};
+    Assert(Models.Same(q,"5")=="","invalid index");
+    Assert(Models.Same(q,"1,2")=="","one only");
+    var mq=new Question{mode="many",options=q.options};
+    Assert(Models.Same(mq,"3, 1")=="1,3"&&Models.Same(mq,"1,1")=="","multi");
+    var d=new Draft{question=q};
+    foreach(var id in new[]{Models.Mimo,Models.Hy}) {
+      var line=Data.Pack(new {type="text",part=new {text=Data.Pack(new{answer="3",why="3x = 21"})}});
+      var answer=Models.Parse(line,id,q); d.answers.Add(answer);
+      Assert(answer.answer=="3","parse");
+      Assert(!Models.Free("",id),"blank");
+      var info=new {id,providerID="opencode",status="active",api=new {id,url="https://opencode.ai/inference/openai/v1"},cost=new {input=0,output=0},capabilities=new {attachment=true,input=new {text=true,image=true}}};
+      string line2="opencode/"+id+"\n"+Data.Pack(info);
+      Assert(Models.Free(line2,id),"free");
+      Assert(!Models.Free(line2.Replace("\"output\":0","\"output\":1"),id),"price");
+      Assert(!Models.Free(line2+line2,id),"other provider");
+      var api=new Dictionary<string,object>{{"chat-completions",new {base_url="https://opencode.ai/inference/openai/v1"}}};
+      var free=new {id,owned_by="opencode",type="chat",api,modalities=new {input=new[]{"text","image/png"}},cost=new {text=new{input=new {price=0,cache=new {read=0}},output=new {price=0}}}};
+      var catalog=Data.Pack(new {data=new[]{free}});
+      Assert(Models.ApiFree(catalog,id),"zero-price API entry");
+      Assert(!Models.ApiFree(catalog.Replace("\"read\":0","\"read\":1"),id),"cache charge rejected");
+      Assert(!Models.ApiFree(catalog.Replace("opencode.ai","elsewhere.invalid"),id),"API URL mismatch");
+      Assert(!Models.ApiFree(catalog.Replace("\"price\":0","\"amount\":0"),id),"missing price rejected");
+      Assert(!Models.ApiFree(Data.Pack(new {data=new[]{free,free}}),id),"ambiguous price rejected");
+      var chat=Data.Pack(new {choices=new[]{new {finish_reason="stop",message=new {content=Data.Pack(new{answer="3",why="3x = 21"})}}}});
+      Assert(Models.FromChat(chat,id,new[]{q})[0].answer=="3","direct chat roundtrip");
+      if(args.Contains("--api"))Assert(Models.CheckApi(id,CancellationToken.None),"live catalog publicly lists a zero price");
+      if(args.Contains("--catalog")||args.Contains("--online")){
+        var result=Models.Ask(id,q,CancellationToken.None,!args.Contains("--online"));
+        Console.WriteLine(id+" "+(result.answer??result.error));
+        if(!args.Contains("--online"))Assert(result.answer=="free","catalog check");
+      }
+    }
+    Assert(Models.Consensus(d)=="3","consensus");
+    var lines=new[]{new{n=2,answer="2",why="Второй"},new{n=1,answer="3",why="Первый"}};
+    Func<object,string> wrap=rows=>Data.Pack(new {type="text",part=new {text=Data.Pack(rows)}});
+    var pair=new[]{q,q};
+    var answers=Models.ParseGroup(wrap(lines),Models.Hy,pair);
+    Assert(answers[0].answer=="3"&&answers[1].answer=="2","group order");
+    var omitted=Models.ParseGroup(wrap(lines.Take(1).ToArray()),Models.Mimo,pair);
+    Assert(omitted[0].error=="unclear"&&omitted[1].answer=="2","missing answer");
+    bool dup=false;
+    try{Models.ParseGroup(wrap(new[]{lines[0],lines[0]}),Models.Mimo,pair);}catch(System.IO.InvalidDataException){dup=true;}
+    Assert(dup,"duplicate question numbers rejected");
+    bool refused=false;
+    try{Models.Validate(new Question{body="https://school.mos.ru/homework?token=example"});}catch(System.IO.InvalidDataException){refused=true;}
+    Assert(refused,"block pasted links");
+    Assert(!Data.Link.IsMatch(Data.Home+"/123_normal?active_tab=homework&sidebar=homeworks_456&token=example"),"no secret query data");
+    bool hit=false;
+    try{Models.Parse(Data.Pack(new {type="error",error="Free usage limit reached"}),Models.Hy,q);}catch(ApplicationException ex){hit=ex.Message=="limit";}
+    Assert(hit,"quota classified");
+    d.answers[1].answer="2";Assert(Models.Consensus(d)=="","disagreement");
+    Assert(!Models.Approved("auto")&&!Models.Approved("deepseek-v4.1-flash-free")&&!Models.Approved("mimo-v2.6-flash")&&!Models.Approved("gemini"),"model restriction");
+    Console.WriteLine("OK "+n);
+  }
+  static void CheckPreferences(){
+    Assert(!new Cache().prepare&&new Cache().provider=="disabled","fresh installs do not send homework");
+    var before=Data.Restore("{\"prepare\":true,\"theme\":\"forest\"}");
+    Assert(before.provider=="free"&&before.prepare&&before.theme=="forest","old profiles retain opted-in free preparation");
+    Assert(!Data.Restore("{\"prepare\":true,\"provider\":\"disabled\"}").prepare,"explicit opt-out");
+    Assert(!Data.Restore("{\"prepare\":true,\"provider\":\"key\"}").prepare,"no AI without a configured key");
+    Assert(!Models.KeyValid("short")&&!Models.KeyValid(new string('x',28)+"\r\n")&&Models.KeyValid(new string('x',32)),"API key validation");
+    Assert(Models.Selected("both").SequenceEqual(new[]{Models.Mimo,Models.Hy})&&Models.Selected("hy").Single()==Models.Hy&&Models.Selected("mimo").Single()==Models.Mimo,"choices");
+    var a=new Alerts{reminder=true};
+    var day=new DateTime(2030,3,7);
+    Assert(a.Muted(day.AddHours(22))&&a.Muted(day.AddHours(7))&&!a.Muted(day.AddHours(8)),"quiet hours cross midnight");
+    Assert(!a.Due(day.AddHours(15),"")&&a.Due(day.AddHours(16),"")&&!a.Due(day.AddHours(17),"2030-03-07"),"daily reminder once");
+    a.quietFrom="09:00";a.quietTo="15:15";
+    Assert(a.Muted(day.AddHours(10))&&!a.Muted(day.AddHours(15).AddMinutes(15)),"daytime quiet hours");
+    a.quietFrom=a.quietTo;
+    Assert(!a.Muted(day.AddHours(15))&&Alerts.Time("00:00")&&!Alerts.Time("24:00")&&!Alerts.Time("00:60"),"valid time boundaries");
+  }
+  static void CheckNotes(string[] args){
+    VerifyDiagrams();
+    var match="Выпишите из текста А. С. Пушкина «Пиковая дама» 4 коротких предложения.";
+    Assert(Literature.Identify(match)=="Пиковая дама"&&Literature.WantsQuotes(match)&&Literature.Amount(match)==4,"requested work and number");
+    Assert(Notes.Caption(match).Contains("Пушкина"),"initials kept");
+    Assert(Literature.Amount("Найти три цитаты о герое")==3,"number word");
+    var ex=new Passage {target=2,candidates=new List<string>{"Один.","Два.","Три."}};
+    Assert(ex.Verbatim("3,1")=="1. Три.\n2. Один.","verbatim quotes by index");
+    Assert(ex.Verbatim("2,2")==""&&ex.Verbatim("4,1")==""&&ex.Verbatim("1")==""&&ex.Verbatim("Ответ")==""&&ex.Verbatim(null)=="","invalid selections");
+    if(args.Contains("--read")){
+      try{
+        string url=Literature.Url("Шинель_(Гоголь)/СС_1967_(СО)");
+        string text=Books.Get(url,CancellationToken.None).GetAwaiter().GetResult();
+        Console.WriteLine("Fetched "+text.Length+" chars. Found "+Literature.Extract(text,"Шинель").Count+" passages.");
+      }catch(Exception fault){Console.WriteLine(fault.GetBaseException().ToString());}
+      foreach(string name in new[]{"Шинель","Ревизор, действие 1","Капитанская дочка","Мцыри","После бала","Бедная Лиза","Пиковая дама","Смерть чиновника","Капитанская дочка, глава 2"}){
+        var book=Literature.Read("Выписать 3 предложения. "+name,CancellationToken.None).GetAwaiter().GetResult();
+        Console.WriteLine(name+" "+book.candidates.Count+" "+book.problem+" links="+book.links.Count);
+      }
+    }
+    foreach(var task in new[]{"Готовимся к письменной работе. Решаем ЦДЗ","Подготовиться к написанию изложения","Выполнить ЦДЗ, если есть тех сложности, то решить на листочке","Знать признаки подлежащего, повторить записи в тетради","§ 12 вопросы 1, 2 устно","Посмотреть видео","Повторить признаки частей речи","ЦДЗ, словарный диктант","Письменно не нужно","Выучить § 13","Прочитать текст, отвечать устно","Не задано"}){
+      Assert(!Notes.Written("Русский язык",task),"oral: "+task);
+    }
+    foreach(var task in new[]{"Выполнить задание, записанное в тетради","Д/з записано в тетради!","Задание в тетради","Сделать то, что записано в тетради","Выполните задания, которые мы записали в тетради в классе."})
+      Assert(!Notes.Written("Русский язык",task),"notebook hint: "+task);
+    foreach(var task in new[]{"Стр 24 номера 81 и 82","98","Параграф 12 вопросы 1,3 устно. Вопрос 2 письменно","Выписать 5 предложений","Составить и записать 5 предложений с ПГС","Составить схему по файлу.","Выполнить задание в тетради № 33","Задание в тетради. Написать три предложения.","Упр. 252","№134, 135","Заполните таблицу","Составьте план","Списать текст. Посмотреть видео"}){
+      Assert(Notes.Written("Алгебра",task),"written: "+task);
+    }
+    var card=new Card{subject="Алгебра",date="27 декабря",url=Data.Home+"/456_normal?active_tab=homework&sidebar=homeworks_456",task="Решить пример 4 + 8"};
+    var now=new DateTime(2030,12,26);
+    var final=Notes.FromCard(card,now);
+    final.state="ready";final.answer="4 + 8 = 12";
+    var seeds=new Agenda{notes=new List<Note>{final}};
+    var waiting=Notes.FromCard(card,now);
+    waiting.queued=waiting.done=true;waiting.state="waiting";waiting.reason="quota";
+    var cache=new Cache{imported=true,notes=new List<Note>{waiting}};
+    Notes.Restore(cache,seeds);
+    var restored=cache.notes.Single();
+    Assert(restored.answer==final.answer&&restored.done&&!restored.queued&&restored.reason==""&&!restored.stale,"fill waiting, preserve local mark");
+    Assert(waiting.answer==""&&seeds.notes[0].stale&&!seeds.notes[0].done,"no aliasing");
+    foreach(var state in new[]{"own","stopped","waiting","draft","new"}){
+      var local=Notes.FromCard(card,now);local.state=state;
+      if(state=="own"||state=="draft")local.answer="Свой ответ";
+      if(state=="waiting")local.requested=true;
+      if(state=="new")local.supplement="Уточнение";
+      cache.notes[0]=local;
+      Notes.Restore(cache,seeds);
+      Assert(Object.ReferenceEquals(local,cache.notes.Single()),"preserve "+state);
+    }
+    card.subject="Геометрия";
+    Assert(Notes.Merge(cache.notes,new[]{card},seeds,false,now).Single().answer=="","changed subject invalidates prepared entry");
+    Assert(Books.Identify("Практикум по математике")=="math","course book");
+    Assert(Books.Identify("Естественно-научный практикум")=="","not math");
+    var spec=Books.Parse("Стр 24 номера 81 и 82","math");
+    Assert(spec.page==24&&spec.numbers.SequenceEqual(new int[]{81,82}),"numbers with page");
+    var g=Books.Parse("Параграф 12 вопросы 1,3 устно. Вопрос 2 письменно","earth");
+    Assert(g.paragraph==12&&g.numbers.SequenceEqual(new int[]{2}),"written question only");
+    Assert(Books.Parse("Упр. 110-112 и 114","ru").numbers.SequenceEqual(new[]{110,111,112,114}),"number range");
+    Assert(Books.Parse("Стр. 108, № 211, 213","math").numbers.SequenceEqual(new[]{211,213}),"numbers");
+    Assert(!Books.Parse("Составить и записать 5 предложений","ru").Any,"not textbook number");
+    Assert(Books.Parse("98","math").numbers.Single()==98,"plain number");
+    Assert(!Books.ApprovedUrl("https://budu5.com/gdztask/view/1?auth=123")&&!Books.ApprovedUrl("file:///C:/"),"source restrictions");
+    Assert(Notes.Private("контакты test@example.com")&&!Notes.Private("Выписать 5 примеров из рассказа"),"private text");
+    var w=new Question{mode="written",body="Решить пример"};
+    Models.Validate(w);
+    Assert(Models.Same(w,"1. x = 1\n2. x = 2").Contains("\n"),"retains linebreaks");
+    if(args.Contains("--books")){
+      foreach(var req in new[]{"math|№ 98","geo|№ 400","geo|№ 401","ru|Упр. 120","earth|Параграф 12 вопросы 1,3 устно. Вопрос 2 письменно"}){
+        var k=req.Split('|');var lookup=Books.Lookup(k[0],Books.Parse(k[1],k[0]),CancellationToken.None).GetAwaiter().GetResult();
+        Console.WriteLine(k[0]+" "+k[1]+" "+lookup.problem+" chars="+lookup.text.Length+" picture="+lookup.diagram.Length+" refs="+String.Join(", ",lookup.links.Select(x=>x.url)));
+        Assert(lookup.problem==""&&lookup.text.Length>10&&lookup.links.Count>=1,"exercise from "+req);
+        Assert((lookup.diagram.Length>22)==lookup.text.Contains("[Фрагмент А]")&&!lookup.text.Contains("Подсказка"),"correct image scope "+req);
+      }
+    }
+  }
+  static void VerifyDiagrams(){
+    string path="/files/panelimage/1/2000/0/2430.jpg",domain="https://budu5.com";
+    Assert(Diagrams.Allowed(domain+path)&&!Diagrams.Allowed(domain+path+"?x=5")&&!Diagrams.Allowed("https://other.invalid"+path)&&!Diagrams.Allowed(domain+path+".svg"),"only public textbook figures");
+    string image="<img class=\"w-response\" src=\""+path+"\"/>";
+    var demo="<h1>Алгебра 8 класс. Макарычев, Миндюк</h1><a href=\"/gdz/view/322\">Книга</a>№81 учебника 2023-2026 (стр. 24):</b><div data-audit-panel-participants=\"abc\">Выберите точку (рис. 16)."+image+image+"</div><hr class=\"edition-element\"><h3>Ответ</h3>";
+    var refs=new List<string>();
+    var book=Books.All.Single(x=>x.code=="math");
+    Assert(Books.Exercise(book,demo,81,79,0,refs)==""&&refs.Count==0,"wrong page blocks diagrams");
+    Assert(Books.Exercise(book,demo.Replace(path,"//example.invalid/a.png"),81,24,0,refs)==""&&refs.Count==0,"skip untrusted figure");
+    Assert(Books.Exercise(book,demo.Replace(image,""),81,24,0,refs)==""&&refs.Count==0,"require a referenced figure");
+    var t=Books.Exercise(book,demo,81,24,0,refs);
+    Assert(refs.Count==1&&refs[0]==domain+path&&t.Contains("[Фрагмент А]")&&!t.Contains("Ответ"),"one request for repeated symbol");
+    using(var p=new System.Drawing.Bitmap(15,9))using(var stream=new MemoryStream()){
+      p.Save(stream,System.Drawing.Imaging.ImageFormat.Png);
+      var first=stream.ToArray();stream.SetLength(0);
+      p.Save(stream,System.Drawing.Imaging.ImageFormat.Jpeg);
+      var second=stream.ToArray();
+      Assert(Diagrams.Bundle(new List<byte[]>{first,second}).StartsWith("data:image/png;base64,"),"PNG and JPEG in one upload");
+      first[16]=1;bool rejected=false;
+      try{Diagrams.Bundle(new List<byte[]>{first});}catch(InvalidDataException){rejected=true;}
+      Assert(rejected,"oversized PNG refused before decoding");
+    }
+  }
+}

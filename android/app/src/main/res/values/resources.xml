@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">ЦДЗ</string>
+    <string name="widget_title">Ближайшие задания</string>
+    <string name="widget_about">Сколько осталось письменных заданий и тестов по последней проверке.</string>
+    <color name="icon_bg">#101420</color>
+    <style name="DeskTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">#0f1b30</item>
+        <item name="android:colorAccent">#9bd7ff</item>
+        <item name="android:statusBarColor">#0f1b30</item>
+        <item name="android:navigationBarColor">#0f1b30</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

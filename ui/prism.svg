@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2100" height="1300" viewBox="0 0 2100 1300" preserveAspectRatio="xMidYMid slice">
+<defs>
+ <linearGradient id="bg" x2=".95" y2=".72"><stop stop-color="#070c2b"/><stop offset=".58" stop-color="#4057a3"/><stop offset="1" stop-color="#001a36"/></linearGradient>
+ <linearGradient id="s" x1=".8" y1=".1" x2=".2" y2="1"><stop stop-color="#8faddf"/><stop offset=".26" stop-color="#efa4ef"/><stop offset=".53" stop-color="#2aa9e6"/><stop offset=".76" stop-color="#143a90"/><stop offset="1" stop-color="#0e1857"/></linearGradient>
+ <linearGradient id="shade" x2=".4" y2=".8"><stop stop-color="#509ff4" stop-opacity="0"/><stop offset=".55" stop-color="#00002c" stop-opacity=".06"/><stop offset="1" stop-color="#05052a" stop-opacity=".81"/></linearGradient>
+ <filter id="silk" x="-.3" y="-.4" width="1.6" height="1.8"><feGaussianBlur stdDeviation="53"/></filter>
+ <filter id="haze"><feGaussianBlur stdDeviation="18"/></filter>
+</defs>
+<path d="M0 0h2100v1300H0z" fill="url(#bg)"/>
+<g filter="url(#silk)" fill="none" stroke="url(#s)">
+ <path d="M32 1476Q303 548 927 702T1769-145" stroke-width="285"/>
+ <path d="M572 1493Q737 909 1444 858T2173 299" stroke-width="174"/>
+</g>
+<path d="M-20 932C403 25 965 1326 1365 251S1532 163 2120 35V1320H-20Z" fill="url(#shade)" opacity=".74"/>
+<path d="M-72 1370Q413 501 965 672T1961-122" fill="none" filter="url(#haze)" stroke="#ffdad8" stroke-opacity=".62" stroke-width="24"/>
+<path d="M44 1463Q247 764 1106 896T2178-42" fill="none" filter="url(#haze)" stroke="#a2efea" stroke-opacity=".67" stroke-width="42"/>
+</svg>

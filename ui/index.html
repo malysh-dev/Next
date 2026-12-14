@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="ru" data-theme="glass"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-src https://www.youtube-nocookie.com">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>ЦДЗ</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="studio.css">
+<script src="bridge.js" defer></script><script src="app.js" defer></script>
+<script src="studio.js" defer></script><script src="transfer.js" defer></script><script src="agenda.js" defer></script></head>
+<body>
+<svg class="defs" aria-hidden="true"><defs>
+<symbol id="sync" viewBox="0 0 24 24"><path d="M20 6v5h-5M4 18v-5h5m10.7-2a7.8 7.8 0 0 0-14-4m-1.4 6a7.8 7.8 0 0 0 14 4"/></symbol>
+<symbol id="settings" viewBox="0 0 24 24"><path d="M4 7h3m5 0h8M4 17h8m5 0h3"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="m10 5-7 7 7 7M3 12h17"/></symbol>
+<symbol id="photo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m4 18 5-5 3 3 5-6 4 5"/></symbol>
+<symbol id="open" viewBox="0 0 24 24"><path d="M13 4h7v7m0-7L10 14m-1-9H4v15h15v-5"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V3H4v12h1"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+<symbol id="shelf" viewBox="0 0 24 24"><path d="M4 4v16M9 4v16M14 5l5 14M2 20h20"/></symbol>
+<symbol id="leaf" viewBox="0 0 24 24"><path d="M6 17c-4-7 2-12 15-14-1 13-6 19-14 15M3 21l12-12M10 14v-4m0 4h5"/></symbol>
+<symbol id="feather" viewBox="0 0 24 24"><path d="M3 21 17 7M7 17v-6l7-7a4.25 4.25 0 0 1 6 6l-2 2h-4l2 2-3 3Z"/></symbol>
+<symbol id="history" viewBox="0 0 24 24"><path d="M4 5v5h5M4 10a8.2 8.2 0 1 1 1 7M12 8v5l3 2"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+<symbol id="calendar" viewBox="0 0 24 24"><path d="M4 5h16v16H4z M8 3v4m8-4v4M4 10h16M8 14h2m4 0h2m-8 3h2"/></symbol>
+<symbol id="pen" viewBox="0 0 24 24"><path d="M4 20l5-1L21 7 17 3 5 15zM14 6l4 4M5 15l4 4"/></symbol>
+<symbol id="prev" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="focus" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M9 10h6m-6 4h6"/></symbol>
+<symbol id="desk" viewBox="0 0 24 24"><path d="M4 4h16a1 1 0 0 1 1 1v11H3V5q0-1 1-1zM9 20h6m-3-4v4m-5-10 3 3 6-6"/></symbol>
+<symbol id="study" viewBox="0 0 24 24"><path d="m2 9 10-5 10 5-10 5zM6 11v6q6 4 12 0v-6m4-2v7"/></symbol>
+<symbol id="palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0 0 18h1c2 0 2-2 1-3.5S13 14 16 14h2c5 0 3-11-6-11ZM7 11h.5m2-4h.5m4 0h.5m2 3h.5M8 15h.5"/></symbol>
+<symbol id="calc" viewBox="0 0 24 24"><path d="m3 13 3-2 3 8 5-15h7m-6 7 5 6m-5 0 5-6"/></symbol>
+<symbol id="ru" viewBox="0 0 24 24"><path d="M8 4h9v16M17 4h-5a5 5 0 0 0 0 10h5m-6 0-5 6"/></symbol>
+<symbol id="globe" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM3 12h18M12 3c-5 5-5 13 0 18 5-5 5-13 0-18Z"/></symbol>
+<symbol id="lab" viewBox="0 0 24 24"><path d="M9 3h6m-5 0v7l-6 9q-.6 2 1.5 2h13q2 0 1.5-2l-6-9V3M7 15h10m-3 3h.1"/></symbol>
+<symbol id="geometry" viewBox="0 0 24 24"><path d="M4 20 20 4v16H4Zm8-3 5-5v5zM5 5h4M5 8h1"/></symbol>
+<symbol id="language" viewBox="0 0 24 24"><path d="M3 5h10M8 3v2m3 0c-.5 5-4 9-8 10m2-7q1 3 6 6m1 6 4.5-11L21 20m-7.5-4h6"/></symbol>
+<symbol id="screen" viewBox="0 0 24 24"><path d="M4 5h16v12H4zM8 21h8m-4-4v4M10 9l-2 2 2 2m4-4 2 2-2 2"/></symbol>
+<symbol id="list" viewBox="0 0 24 24"><path d="m3 6 1.5 1.5L7 4m3 2h11M3 12l1.5 1.5L7 10m3 2h11M3 18l1.5 1.5L7 16m3 2h11"/></symbol>
+<symbol id="document" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H5V3h1zm8 0v5h5m-10 5h6m-6 4h5"/></symbol>
+<symbol id="cloud" viewBox="0 0 24 24"><path d="M7 18H6a4 4 0 0 1-.7-7.94A6.5 6.5 0 0 1 18 9a4.5 4.5 0 0 1 0 9H7Zm2-6 2 2 4-4"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 11v5m0-9v.4"/></symbol>
+<symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18m-15 0 1 15h10l1-15M9 6V3h6v3m-5 4v7m4-7v7"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.25"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M20.9 13A9 9 0 0 1 11 3a9 9 0 1 0 9.9 10Z"/></symbol>
+<symbol id="bell" viewBox="0 0 24 24"><path d="M5.5 10a6.5 6.5 0 0 1 13 0c0 3 1 5 2 6.5H3.5c1-1.5 2-3.5 2-6.5ZM10 20q2 2 4 0M12 2v1.5"/></symbol>
+<symbol id="widgets" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="10" rx="2"/><rect x="14" y="3" width="7" height="5.5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16.5" width="7.5" height="4.5" rx="2"/></symbol>
+<symbol id="timer" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M9 2h6m-3 0v4m0 4v4l3 2M18 7l2-2"/></symbol>
+<symbol id="pausePic" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></symbol>
+<symbol id="playPic" viewBox="0 0 24 24"><path d="M7 4v16l13-8Z"/></symbol>
+<symbol id="tune" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+<symbol id="typePic" viewBox="0 0 24 24"><path d="M2 19 8 4l6 15M4.2 14h7.6m5.2-3.5c4-2 5 1 5 3V19m0-5q-7-.5-6 3.5c.8 2.5 4 2.1 6-.4"/></symbol>
+<symbol id="film" viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="4"/><path d="m10 9 5 3-5 3Z"/></symbol>
+<symbol id="more" viewBox="0 0 24 24"><path d="M4.5 12h.2M12 12h.2M19.5 12h.2" stroke-width="3.5"/></symbol>
+<symbol id="sendFile" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 14v4q0 2 2 2h12q2 0 2-2v-4"/></symbol>
+<symbol id="sidePic" viewBox="0 0 24 24"><rect x="2.75" y="4" width="18.5" height="16" rx="3"/><path d="M9 4v16m7-11-3 3 3 3"/></symbol>
+</defs></svg>
+<div id="wallLayer" aria-hidden="true"><div id="art"></div><div id="wallMedia"></div><div id="tint"></div></div>
+<div class="shell">
+<aside id="rail">
+  <div class="brand"><img src="mark.png" alt="">ЦДЗ<div class="gap"></div><button id="quickMode" class="square" title="Сменить режим" aria-label="Сменить режим"><svg aria-hidden="true"><use href="#sun"/></svg></button><button id="collapse" class="square" aria-expanded="true" aria-controls="rail" title="Свернуть панель" aria-label="Свернуть панель"><svg aria-hidden="true"><use href="#sidePic"/></svg></button></div>
+  <nav class="sections" aria-label="Разделы">
+    <button data-view="agenda" aria-pressed="true"><svg aria-hidden="true"><use href="#list"/></svg>Задания</button>
+    <button data-view="workspace"><svg aria-hidden="true"><use href="#desk"/></svg>Разбор ЦДЗ</button>
+    <button data-view="booksPage"><svg aria-hidden="true"><use href="#shelf"/></svg>Учебники</button>
+  </nav>
+  <section id="monthCalendar" aria-label="Календарь заданий">
+    <div class="monthbar"><strong id="monthText"></strong><button class="square" id="prevMonth" title="Предыдущий месяц" aria-label="Предыдущий месяц"><svg aria-hidden="true"><use href="#prev"/></svg></button><button class="square" id="nextMonth" title="Следующий месяц" aria-label="Следующий месяц"><svg aria-hidden="true"><use href="#arrow"/></svg></button></div>
+    <div id="grid" class="calendarGrid"></div>
+    <button class="plain" id="nearest">Ближайшие задания</button>
+  </section>
+  <div class="gap"></div>
+  <nav class="sections bottom" aria-label="Программа">
+    <button id="diary"><svg aria-hidden="true"><use href="#open"/></svg>Дневник МЭШ</button>
+    <button id="designBtn"><svg aria-hidden="true"><use href="#palette"/></svg>Оформление</button>
+    <button id="prefs"><svg aria-hidden="true"><use href="#settings"/></svg>Настройки</button>
+  </nav>
+</aside>
+<main id="canvas">
+<header id="phoneHead"><button id="phoneCalendar" class="plain"><svg aria-hidden="true"><use href="#calendar"/></svg>Календарь</button><div class="gap"></div><button id="phoneScan" class="square" aria-label="Открыть дневник"><svg aria-hidden="true"><use href="#open"/></svg></button><button id="phoneStyle" class="square" aria-label="Оформление"><svg aria-hidden="true"><use href="#palette"/></svg></button></header>
+<header id="mini" hidden><button id="backBtn" class="plain"><svg aria-hidden="true"><use href="#back"/></svg>К заданиям</button><div class="gap"></div><button class="square" id="miniPrefs" title="Настройки" aria-label="Настройки"><svg aria-hidden="true"><use href="#settings"/></svg></button></header>
+<nav id="tabs" hidden><button id="inDiary">Дневник</button><button id="inTest">Задание</button><span class="gap"></span><small id="host"></small><button class="square" id="closeTest" title="Закрыть вкладку задания"><svg><use href="#x"/></svg></button></nav>
+
+<section id="agenda">
+  <div class="dayHeader">
+    <div class="dateBlock"><h1 id="dateText">Задания</h1><p id="weekday"></p></div>
+    <div class="dayTools">
+      <div class="dateControls"><button class="square" id="prevDay" title="На день назад" aria-label="На день назад"><svg aria-hidden="true"><use href="#prev"/></svg></button><button id="today" class="plain">Сегодня</button><button class="square" id="nextDay" title="На день вперёд" aria-label="На день вперёд"><svg aria-hidden="true"><use href="#arrow"/></svg></button></div>
+      <button id="addBtn" class="outline"><svg aria-hidden="true"><use href="#plus"/></svg>Добавить</button>
+    </div>
+  </div>
+  <div class="state" id="status" role="status"><i></i><span id="notice">Подключаем дневник…</span><button class="plain" id="connect" hidden>Войти в МЭШ</button><button class="square" id="scan" title="Обновить задания" aria-label="Обновить задания"><svg aria-hidden="true"><use href="#sync"/></svg></button></div>
+  <progress id="progress" hidden aria-label="Проверка МЭШ"></progress>
+  <div id="phoneWeek" aria-label="Дни недели"></div>
+  <section id="homeWidgets" aria-label="Виджеты" hidden>
+    <div id="clockWidget" class="unit" hidden><time id="clockValue"></time><small>Москва</small></div>
+    <div id="doneWidget" class="unit" hidden><div class="ring"><svg aria-hidden="true" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16"/><circle id="doneArc" pathLength="100" cx="20" cy="20" r="16"/></svg></div><div><strong id="doneValue"></strong><small>Письменно</small></div></div>
+    <div id="timerWidget" class="unit" hidden><div><strong id="timerValue"></strong><small>Фокус</small></div><button id="timerStart" class="square" aria-label="Запустить таймер"><svg aria-hidden="true"><use href="#playPic"/></svg></button><button id="timerReset" class="square" title="Сбросить" aria-label="Сбросить таймер"><svg aria-hidden="true"><use href="#sync"/></svg></button></div>
+    <button id="memoWidget" class="unit" hidden><svg aria-hidden="true"><use href="#pen"/></svg><span><strong>На заметку</strong><small id="memoView"></small></span></button>
+  </section>
+  <section id="youtubePanel" aria-label="Плеер YouTube" hidden>
+    <div class="top"><strong><svg aria-hidden="true"><use href="#film"/></svg>YouTube</strong><button class="plain" id="closeYouTube">Убрать</button></div>
+    <div id="youtubeSlot"></div>
+  </section>
+  <div id="writtenGroup" class="group" hidden>
+    <div class="top groupHead"><h2>Письменно <span id="writtenCount"></span></h2>
+      <button id="expandAll" class="plain">Развернуть всё</button>
+    </div>
+    <div id="written" class="sheet"></div>
+  </div>
+  <div id="digitalGroup" class="group" hidden>
+    <div class="top groupHead"><h2>ЦДЗ <span id="digitalCount"></span></h2>
+      <button id="reviewBtn" class="plain"><svg aria-hidden="true"><use href="#desk"/></svg>Разобрать вопрос</button>
+    </div>
+    <div id="items" class="sheet"></div>
+  </div>
+  <div id="empty" class="sheet empty" hidden></div>
+  <div id="allDays" hidden></div>
+  <div class="bottomline"><span id="note" role="status">Видео не входят в список.</span><button class="plain" id="allBtn">Все задания <svg aria-hidden="true"><use href="#arrow"/></svg></button></div>
+</section>
+<section id="workspace" hidden>
+<div class="top"><h2>Разбор ЦДЗ</h2><button class="plain" id="historyBtn" title="История и очередь"><svg><use href="#history"/></svg>История <span id="nh"></span></button></div>
+<div id="instructions" hidden></div>
+<div id="loginGuide" hidden>
+  <h2>Подключение МЭШ</h2>
+  <p>Откройте страницу входа справа и выберите аккаунт ученика. Пароль вводится только на странице МЭШ.</p>
+  <p>После входа программа проверит дневник. Если список не обновился, нажмите кнопку ниже.</p>
+  <button id="checkLogin" class="primary">Проверить дневник</button>
+  <button id="showManual" class="plain">Ввести вопрос вручную</button>
+</div>
+<button id="collect" class="outline" hidden>Собрать вопросы теста</button>
+<div id="batchSummary" hidden></div>
+<div id="results" aria-live="polite"></div>
+<div id="panel" class="sheet">
+<button id="read" class="subtle" hidden>Взять вопрос из МЭШ</button>
+<label class="label" for="body">Условие и варианты</label>
+<textarea id="body" maxlength="10000" rows="6" placeholder="Вставьте вопрос или фрагмент экрана с заданием"></textarea>
+<ol id="options" hidden></ol>
+<figure id="picture" hidden><button class="square" title="Убрать снимок" aria-label="Убрать снимок" id="removePic"><svg><use href="#x"/></svg></button></figure>
+<div class="tools"><button id="attach" class="plain"><svg><use href="#photo"/></svg>Снимок</button>
+<input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
+<button class="plain" id="copyQuestion" title="Скопировать условие"><svg><use href="#copy"/></svg>Копировать</button>
+<div class="gap"></div><button id="clear" class="plain">Очистить</button></div>
+<small class="tip">Win + Shift + S &nbsp;·&nbsp; выделите только задание и нажмите Ctrl + V</small>
+<button class="primary" id="solve" disabled>Решить и сверить</button>
+<button class="outline" id="cancel" hidden>Остановить</button>
+<p id="privacy">В MiMo и Hy4 через OpenCode уйдут только текст и снимок выше. Уберите имена и личные данные.</p>
+</div>
+<div class="modelNote" id="modelNote"></div>
+</section>
+<section id="booksPage" hidden>
+  <h1>Учебники</h1><p class="subtitle">8 класс · Издания 2025–2026 годов</p>
+  <div id="bookList" class="sheet"></div>
+  <p>Для номеров из практикума используется учебник алгебры. Когда известна страница, программа сверяет её с найденным условием. Если не хватает рисунка или текста, добавьте его к заданию.</p>
+  <p>Источники условий — Буду5 и ГДЗ Топ. Ссылки на найденные номера сохраняются рядом с ответом.</p>
+</section>
+</main>
+<nav id="phoneNav" aria-label="Разделы на телефоне">
+  <button data-view="agenda" aria-pressed="true"><svg aria-hidden="true"><use href="#list"/></svg>Задания</button>
+  <button data-view="workspace"><svg aria-hidden="true"><use href="#desk"/></svg>ЦДЗ</button>
+  <button data-view="booksPage"><svg aria-hidden="true"><use href="#shelf"/></svg>Учебники</button>
+  <button id="phoneSettings"><svg aria-hidden="true"><use href="#settings"/></svg>Настройки</button>
+</nav></div>
+<dialog id="calendarPopup"><div class="top"><h2>Календарь</h2><button class="square" data-dismiss aria-label="Закрыть"><svg><use href="#x"/></svg></button></div><div id="phoneMonth"></div></dialog>
+<dialog id="memoPopup"><div class="top"><h2 id="memoTitle">Заметка</h2><button class="square" data-dismiss aria-label="Закрыть"><svg><use href="#x"/></svg></button></div><label>Что важно помнить<textarea id="memoEdit" rows="5" maxlength="800" placeholder="Например, взять линейку и циркуль"></textarea></label><div class="tools"><button id="memoClear" class="plain">Очистить</button><div class="gap"></div><button id="memoSave" class="primary">Сохранить</button></div></dialog>
+<dialog id="themes" class="studio">
+  <div class="top"><h2>Оформление</h2><button class="plain" id="resetLook">Сбросить</button><button data-dismiss class="square" aria-label="Закрыть"><svg><use href="#x"/></svg></button></div>
+  <div class="studioBody">
+  <nav class="labMenu" aria-label="Разделы оформления">
+    <button data-visual="tone" aria-pressed="true"><svg aria-hidden="true"><use href="#palette"/></svg>Стиль</button>
+    <button data-visual="wall"><svg aria-hidden="true"><use href="#photo"/></svg>Фон</button>
+    <button data-visual="blocks"><svg aria-hidden="true"><use href="#widgets"/></svg>Виджеты</button>
+    <button data-visual="type"><svg aria-hidden="true"><use href="#typePic"/></svg>Текст</button>
+  </nav>
+  <div class="studioContent">
+    <section id="tonePage" class="visualPage">
+      <div class="switchBar" aria-label="Режим оформления">
+        <button data-scheme="light"><svg aria-hidden="true"><use href="#sun"/></svg>Светлый</button>
+        <button data-scheme="dark"><svg aria-hidden="true"><use href="#moon"/></svg>Тёмный</button>
+        <button data-scheme="system"><svg aria-hidden="true"><use href="#screen"/></svg>Система</button>
+      </div>
+      <h3>Цвет основы</h3><div id="paletteGrid"></div>
+      <div class="tintRow"><h3>Акцент</h3><div id="swatches"></div></div>
+      <label class="option"><span>Стекло<small>Светлые края и полупрозрачные панели</small></span><input id="frostToggle" type="checkbox" role="switch"></label>
+      <div id="frostSliders" class="sliderGrid">
+        <label>Прозрачность <output id="alphaLabel"></output><input id="alphaRange" type="range" min="10" max="65" step="5"></label>
+        <label>Размытие <output id="blurLabel"></output><input id="blurRange" type="range" min="2" max="36" step="2"></label>
+      </div>
+      <div class="liveLook" id="toneSample"><div><svg aria-hidden="true"><use href="#feather"/></svg><strong>Литература</strong><small>План рассказа</small><span><svg aria-hidden="true"><use href="#check"/></svg></span></div></div>
+    </section>
+    <section id="wallPage" class="visualPage" hidden>
+      <h3>Фон приложения</h3><div id="wallChoices"></div>
+      <div class="fileActions">
+        <button id="uploadWall" class="outline"><svg aria-hidden="true"><use href="#sendFile"/></svg>Фото или видео</button>
+        <input id="wallFile" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm" hidden>
+        <button class="plain" id="unloadWall" hidden>Удалить файл</button>
+      </div>
+      <small id="wallInfo">Фото до 20 МБ или видео до 200 МБ. Файл остаётся на устройстве.</small>
+      <div class="sliderGrid" id="wallSliders">
+        <label><span id="veilName">Затемнение</span> <output id="tintLabel"></output><input id="tintRange" type="range" min="20" max="90" step="5"></label>
+        <label>Размытие фона <output id="softLabel"></output><input id="softRange" type="range" min="0" max="24" step="1"></label>
+      </div>
+      <div id="positionBox" hidden>
+        <div class="sliderGrid">
+          <label>По горизонтали <output id="panXLabel"></output><input id="panXRange" type="range" min="0" max="100" step="1"></label>
+          <label>По вертикали <output id="panYLabel"></output><input id="panYRange" type="range" min="0" max="100" step="1"></label>
+        </div>
+        <label class="option" id="videoControl" hidden><span>Воспроизводить видео<small>Без звука, с паузой при сворачивании</small></span><input id="playWall" type="checkbox" role="switch"></label>
+      </div>
+      <hr>
+      <label for="ytLink">Видео с YouTube</label>
+      <div class="linkRow"><input id="ytLink" type="url" autocomplete="off" maxlength="400" placeholder="https://youtu.be/…"><button id="applyVideo" class="outline">Открыть</button></div>
+      <small id="ytMessage" role="status">Плеер появится над заданиями. При открытии видео приложение подключится к YouTube.</small>
+      <button id="disableVideo" class="plain" hidden>Убрать плеер</button>
+    </section>
+    <section id="blocksPage" class="visualPage" hidden>
+      <h3>Над заданиями</h3><div id="widgetChoices"></div>
+      <div id="focusSettings"><h3>Длительность фокуса</h3><div class="switchBar" id="focusChoices"><button data-duration="15">15 мин</button><button data-duration="25">25 мин</button><button data-duration="45">45 мин</button></div></div>
+      <hr><h3>Рабочий стол</h3>
+      <p id="widgetTip">Компактное окно с ближайшими заданиями можно оставить поверх других окон.</p>
+      <button class="outline" id="showWidget"><svg aria-hidden="true"><use href="#widgets"/></svg>Открыть виджет</button>
+    </section>
+    <section id="typePage" class="visualPage" hidden>
+      <h3>Размер записи</h3>
+      <div class="top sizeBar"><span>Текст в тетрадь</span><button class="square" id="fontDown" title="Уменьшить шрифт" aria-label="Уменьшить шрифт"><svg aria-hidden="true"><use href="#minus"/></svg></button><span id="fontLabel"></span><button class="square" id="fontUp" title="Увеличить шрифт" aria-label="Увеличить шрифт"><svg aria-hidden="true"><use href="#plus"/></svg></button></div>
+      <h3>Шрифт ответа</h3><div class="switchBar"><button data-face="onest">Onest</button><button data-face="serif">Книжный</button><button data-face="mono">Моно</button></div>
+      <h3>Строки в списке</h3><div class="switchBar"><button data-density="short">Плотно</button><button data-density="normal">Обычно</button><button data-density="airy">Свободно</button></div>
+      <label class="option"><span>Цветные значки предметов</span><input id="subjectColor" type="checkbox" role="switch"></label>
+      <div class="sample answerText">№ 12<br>√36 + √16 = 6 + 4 = 10<br>Ответ — 10.</div>
+    </section>
+  </div></div>
+</dialog>
+<dialog id="reader">
+  <div class="top"><h2 id="readerName"></h2><div class="gap"></div><button class="square" id="readerDown" title="Уменьшить шрифт" aria-label="Уменьшить шрифт"><svg aria-hidden="true"><use href="#minus"/></svg></button><button class="square" id="readerUp" title="Увеличить шрифт" aria-label="Увеличить шрифт"><svg aria-hidden="true"><use href="#plus"/></svg></button><button data-dismiss class="square" aria-label="Закрыть"><svg aria-hidden="true"><use href="#x"/></svg></button></div>
+  <div id="readerPage" class="answerText"></div>
+  <div class="footer"><button id="readerCopy" class="plain"><svg aria-hidden="true"><use href="#copy"/></svg>Копировать</button><span class="footnote">Строки можно выделять клавишами ↑ и ↓</span><button id="readerDone" class="primary">Готово</button></div>
+</dialog>
+<dialog id="addModal">
+  <div class="top"><h2>Добавить задание</h2><button data-dismiss class="square" aria-label="Закрыть"><svg aria-hidden="true"><use href="#x"/></svg></button></div>
+  <form id="addForm">
+    <label>Предмет<input id="newSubject" list="subjects" maxlength="75" required placeholder="Например, алгебра"></label>
+    <datalist id="subjects"><option value="Алгебра"></option><option value="Геометрия"></option><option value="География"></option><option value="Русский язык"></option><option value="Литература"></option><option value="Английский язык"></option><option value="История"></option><option value="Биология"></option><option value="Химия"></option><option value="Физика"></option><option value="Информатика"></option><option value="Практикум по математике"></option></datalist>
+    <label>На какую дату<input id="newDate" type="date" required></label>
+    <label>Что задали<textarea id="newTask" rows="4" required maxlength="3500" placeholder="Например, стр. 23, № 15"></textarea></label>
+    <p>Задание останется на этом устройстве. Подготовить решение можно после добавления.</p>
+    <button type="submit" class="primary">Добавить в список</button>
+  </form>
+</dialog>
+<dialog id="writingModal">
+  <div class="top"><h2>Своя запись</h2><button data-dismiss class="square" aria-label="Закрыть"><svg aria-hidden="true"><use href="#x"/></svg></button></div>
+  <label for="ownText">Что оставить в тетради</label>
+  <textarea id="ownText" rows="9" maxlength="6200" placeholder="Напишите или вставьте готовое решение"></textarea>
+  <p id="ownInfo"></p>
+  <button id="saveText" class="primary" disabled>Сохранить на ПК</button>
+</dialog>
+<dialog id="sourceModal">
+  <div class="top"><h2 id="sourceTitle">Уточнить условие</h2><button data-dismiss class="square" aria-label="Закрыть"><svg aria-hidden="true"><use href="#x"/></svg></button></div>
+  <p id="originalTask"></p>
+  <label for="sourceBody">Текст или снимок задания</label>
+  <textarea id="sourceBody" rows="5" maxlength="7500" placeholder="Введите условие или вставьте фрагмент страницы через Ctrl + V"></textarea>
+  <figure id="sourcePicture" hidden><button class="square" id="unsetImage" title="Убрать снимок" aria-label="Убрать снимок"><svg aria-hidden="true"><use href="#x"/></svg></button></figure>
+  <div class="tools"><button id="pickImage" class="outline"><svg aria-hidden="true"><use href="#photo"/></svg>Снимок</button><button id="importDoc" class="outline"><svg aria-hidden="true"><use href="#document"/></svg>Текст DOCX</button></div>
+  <input id="sourceFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+  <p id="sourcePrivacy">Уберите имена, ссылки и личные данные перед отправкой в OpenCode.</p>
+  <button id="submitSource" class="primary" disabled>Подготовить запись</button>
+</dialog>
+<dialog id="moveNotes" aria-labelledby="moveTitle">
+  <div class="top"><h2 id="moveTitle">Перенос записей</h2><button class="square" data-dismiss aria-label="Закрыть"><svg><use href="#x"/></svg></button></div>
+  <div class="choiceTabs">
+    <button id="moveOut" aria-pressed="true">Сохранить</button>
+    <button id="moveIn" aria-pressed="false">Открыть файл</button>
+  </div>
+  <section id="moveExport">
+    <p>Проверьте выбранные тексты. В файл войдут дата, предмет, задание, запись и пояснения. Приложение не добавляет данные входа, ключ ИИ и вложения.</p>
+    <div id="moveList" class="moveList"></div>
+    <button id="makePack" class="primary"><svg><use href="#sendFile"/></svg>Сохранить файл</button>
+    <div id="secretPanel" hidden>
+      <p>Сохраните код отдельно. После закрытия окна восстановить его нельзя. На другом устройстве выберите «Открыть файл» и введите код.</p>
+      <div class="tools"><output id="moveSecret"></output><button class="square" id="copySecret" aria-label="Скопировать код"><svg><use href="#copy"/></svg></button></div>
+    </div>
+  </section>
+  <section id="moveImport" hidden>
+    <p>Откройте файл ЦДЗ с другого устройства. Уже готовые записи сохранятся. Для чтения ответов подключение ИИ не требуется.</p>
+    <input id="moveFile" type="file" accept=".cdz,application/octet-stream" hidden>
+    <button id="choosePack" class="outline"><svg><use href="#document"/></svg><span>Выбрать файл .cdz</span></button>
+    <label>Код с другого устройства<input id="moveCode" type="password" maxlength="60" autocomplete="off" spellcheck="false" placeholder="Вставьте код"></label>
+    <button id="decryptPack" class="outline">Посмотреть содержимое</button>
+    <div id="movePreview" class="moveList"></div>
+    <button id="importPack" class="primary" hidden>Добавить выбранные</button>
+  </section>
+  <p id="moveStatus" role="status"></p>
+</dialog>
+<dialog id="settingsModal" class="studio">
+  <div class="top"><h2>Настройки</h2><button data-dismiss class="square" aria-label="Закрыть"><svg><use href="#x"/></svg></button></div>
+  <div class="studioBody">
+  <nav class="labMenu" aria-label="Разделы настроек">
+    <button data-pref="base" aria-pressed="true"><svg aria-hidden="true"><use href="#tune"/></svg>Основные</button>
+    <button data-pref="ai"><svg aria-hidden="true"><use href="#cloud"/></svg>Подключение ИИ</button>
+    <button data-pref="alerts"><svg aria-hidden="true"><use href="#bell"/></svg>Уведомления</button>
+  </nav>
+  <div class="studioContent">
+    <section id="baseSection" class="prefPage">
+      <h3>Дневник</h3>
+      <button id="connectDiary" class="settingsRow"><svg aria-hidden="true"><use href="#calendar"/></svg><span>Дневник МЭШ<small id="meshState">Открыть страницу входа</small></span><svg aria-hidden="true"><use href="#open"/></svg></button>
+      <label class="option" id="startupRow"><span>Запускать вместе с Windows<small>При входе программа появится в трее.</small></span><input id="startup" type="checkbox" role="switch"></label>
+      <label class="option"><span>Проверять каждый час<small id="hourlyInfo">Проверять дневник при открытии и каждый час, пока приложение работает.</small></span><input id="hourly" type="checkbox" role="switch"></label>
+      <button class="settingsRow" id="toStudio"><svg aria-hidden="true"><use href="#palette"/></svg><span>Оформление<small>Тема, фон, виджеты и шрифты</small></span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+      <button class="settingsRow" id="toAI"><svg aria-hidden="true"><use href="#cloud"/></svg><span>Подключение ИИ<small id="aiShort">Настроить OpenCode</small></span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+      <button class="settingsRow" id="moveOpen"><svg aria-hidden="true"><use href="#sendFile"/></svg><span>Перенос записей<small>Открыть готовые ответы на другом устройстве</small></span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+      <p id="desktopAdvice">Сверните окно, чтобы оставить программу в трее. Крестик завершает работу.</p>
+      <button id="hide" class="outline">Свернуть в трей</button>
+      <small class="versionMark">ЦДЗ · 3.0</small>
+    </section>
+    <section id="aiSection" class="prefPage" hidden>
+      <h3>Бесплатные модели OpenCode</h3>
+      <div class="aiStatus"><span id="aiLamp"></span><strong id="aiState" role="status">Проверяем настройки</strong></div>
+      <label>Подключение<select id="aiProvider"><option value="disabled">Выключено</option><option value="free">OpenCode Free · без ключа</option><option value="key">OpenCode · свой API-ключ</option></select></label>
+      <section id="keyPanel" hidden>
+        <label>Ключ OpenCode<input id="aiKey" type="password" maxlength="512" placeholder="Вставьте ключ" spellcheck="false" autocomplete="off"></label>
+        <div class="tools"><button id="saveKey" class="outline">Сохранить ключ</button></div>
+        <small id="keyPolicy">Ключ хранится на этом устройстве. После сохранения его нельзя посмотреть в приложении.</small>
+      </section>
+      <button id="forgetKey" class="plain" hidden>Удалить сохранённый ключ</button>
+      <div id="aiConfig">
+        <label>Как решать<select id="aiMode"><option value="both">MiMo и Hy4 · с проверкой</option><option value="mimo">MiMo V2.6 Flash</option><option value="hy">Hy4 Flash</option></select></label>
+        <small id="modeExplain"></small>
+        <label class="option"><span>Готовить письменные задания<small>Предмет, условие и рисунки из учебника получат выбранные модели. Снимки и файлы из МЭШ добавляются вручную.</small></span><input id="prepare" type="checkbox" role="switch"></label>
+        <button id="checkAI" class="outline">Проверить подключение</button>
+      </div>
+      <p id="aiGuide">Только бесплатные модели. Проверка отправляет один короткий пример без данных из дневника. У сервиса есть дневной лимит.</p>
+      <p>Проверьте ответы перед заполнением. Отправка теста учителю остаётся за вами.</p>
+    </section>
+    <section id="alertsSection" class="prefPage" hidden>
+      <h3>О чём сообщать</h3>
+      <label class="option"><span>Новые задания<small>Когда в МЭШ появилась новая работа</small></span><input id="newAlerts" type="checkbox" role="switch"></label>
+      <label class="option"><span>Ответы готовы<small>После разбора вопроса или записи</small></span><input id="solutionAlerts" type="checkbox" role="switch"></label>
+      <label class="option"><span>Напомнить о заданиях<small>Если остались дела к ближайшему дню</small></span><input id="reminder" type="checkbox" role="switch"></label>
+      <label class="timeRow" id="remindWhen">Время по Москве<input type="time" id="remindAt" required></label>
+      <label class="option"><span>Тихие часы<small>Пауза для уведомлений и напоминаний</small></span><input id="quiet" type="checkbox" role="switch"></label>
+      <div class="quietTime" id="quietBox"><label>С <input type="time" id="quietFrom" required></label><label>До <input type="time" id="quietTo" required></label></div>
+      <p id="alertInfo">Пока приложение работает, сообщения появляются в области уведомлений Windows.</p>
+      <button id="testAlert" class="outline">Пробное уведомление</button>
+    </section>
+  </div></div>
+</dialog>
+<dialog id="historyModal"><div class="top"><h2>История и очередь</h2><button data-dismiss class="square" aria-label="Закрыть"><svg><use href="#x"/></svg></button></div>
+<div id="drafts"></div></dialog>
+<dialog id="batchModal"><div class="top"><h2>Вопросы теста</h2><button data-dismiss class="square" aria-label="Закрыть"><svg><use href="#x"/></svg></button></div>
+<p id="batchCount"></p><div id="questions"></div>
+<p id="batchPrivacy">Проверьте текст и снимите отметки с лишнего. В OpenCode уйдут только выбранные условия и варианты ответа.</p>
+<button id="sendBatch" class="primary">Решить и сверить</button>
+<button id="copyBatch" class="plain"><svg aria-hidden="true"><use href="#copy"/></svg><span role="status">Скопировать выбранные</span></button></dialog>
+<dialog id="confirm"><h2 id="confirmHeading"></h2><p id="questionText"></p><form method="dialog" class="tools"><button value="cancel" class="outline" autofocus>Отмена</button><button value="ok" id="yes" class="primary"></button></form></dialog>
+<dialog id="fillModal">
+  <div class="top"><h2>Подставить ответы</h2><button data-dismiss class="square" aria-label="Закрыть"><svg><use href="#x"/></svg></button></div>
+  <p>Показаны совпавшие ответы двух моделей. Проверьте их и снимите отметки с лишних.</p>
+  <div id="agreedQuestions"></div>
+  <p>Приложение пройдёт по номерам и заполнит только пустые поля. МЭШ может сразу сохранить выбор. Кнопки проверки и отправки останутся нетронутыми.</p>
+  <button id="fillSelected" class="primary">Подставить выбранные</button>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>

@@ -1,0 +1,51 @@
+name: Проверка Android
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Тестовая сборка и проверки
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Проверить задания и собрать тестовый APK
+        shell: pwsh
+        run: |
+          node tests/mobile.cjs
+          if ($LASTEXITCODE) {throw 'Mobile tests failed'}
+          .\android\build.ps1 -Sdk $env:ANDROID_HOME -Jdk $env:JAVA_HOME_21_X64 -TestMode
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: demo-only
+          path: artifacts/android/CDZ-Test.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  emulator:
+    name: Android 15 и системный WebView
+    runs-on: ubuntu-24.04
+    needs: build
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: demo-only
+          path: artifacts/android
+      - name: Проверить запуск, запись и повторный вход
+        run: bash tests/emulator.sh
+      - name: Снимки тестового устройства
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: demo-screens
+          path: artifacts/android/device-*.png
+          if-no-files-found: ignore
+          retention-days: 1

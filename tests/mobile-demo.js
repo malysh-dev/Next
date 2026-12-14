@@ -39,7 +39,7 @@ window.checkPhone=async round=>{
       $('calendarPopup').close();
       await check(()=>$('rail').contains($('monthCalendar')));
       $('phoneStyle').click();document.querySelector('[data-theme-choice=ink]').click();$('themes').close();
-      await check(()=>work.theme==='ink');
+      await check(()=>work.theme==='ink'&&getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()==='#000');
       $('phoneSettings').click();$('toAI').click();
       await check(()=>!$('aiSection').hidden&&$('checkAI').disabled);
       $('settingsModal').close();
@@ -59,10 +59,12 @@ window.checkPhone=async round=>{
       await check(()=>$('moveNotes').open&&!$('moveImport').hidden);
       $('moveNotes').close();
       $('phoneStyle').click();document.querySelector('[data-theme-choice=ice]').click();$('themes').close();
-      await check(()=>work.theme==='ice'&&document.documentElement.dataset.mode==='light');
+      await check(()=>work.theme==='ice'&&document.documentElement.dataset.mode==='light'&&getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()==='#e6f3ff');
       document.querySelector('#written .task').click();
       await check(()=>$('written').innerText.includes('x = 6'));
     }else throw Error('round');
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+    await sleep(900);
     console.info('Device checks passed '+round+' step '+step);
   }catch{console.info('Device checks failed '+round+' step '+step)}
 };

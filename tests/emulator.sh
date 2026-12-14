@@ -64,6 +64,7 @@ for round in 1 2; do
   echo "$result"
   test "$passed" = yes
   grep -Fq 'Diary assets ready' <<< "$result"
+  sleep 1
   adb exec-out screencap -p > "artifacts/android/device-$round.png"
   adb shell am force-stop dev.malysh.cdz.mock
 done

@@ -415,7 +415,7 @@
       finish();
     }
   }
-  function tone(){post('tone',{light:['paper','ice','mint','dune','lilac'].includes(cfg.theme)})}
+  function tone(){post('tone',{shade:cfg.theme})}
   async function boot(){
     if(loaded)return;
     try{

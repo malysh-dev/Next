@@ -39,7 +39,8 @@ public final class MainActivity extends Activity {
     Button question,back,tabs;
     ValueCallback<Uri[]> choose;
     int docTicket,scanToken;
-    boolean stopped,foreground,near,showTestNotice,initialData,lightTheme;
+    boolean stopped,foreground,near,showTestNotice,initialData;
+    String theme="glass";
     boolean mock(){return getPackageName().endsWith(".mock");}
     void milestone(String event){if(mock())android.util.Log.i("CDZMock",event);}
     boolean showing(){return browserPane!=null&&browserPane.getVisibility()==View.VISIBLE;}
@@ -82,6 +83,8 @@ public final class MainActivity extends Activity {
             local=new WebView(this);settings(local);
             local.setBackgroundColor(Color.rgb(15,27,48));
             local.getSettings().setMediaPlaybackRequiresUserGesture(false);
+            if(Build.VERSION.SDK_INT>=33)local.getSettings().setAlgorithmicDarkeningAllowed(false);
+            else if(Build.VERSION.SDK_INT>=29)local.getSettings().setForceDark(WebSettings.FORCE_DARK_OFF);
             local.setWebViewClient(new WebViewClient(){
                 @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail){
                     milestone("Local renderer stopped. Crash = "+detail.didCrash());
@@ -273,11 +276,11 @@ public final class MainActivity extends Activity {
         if(next==null)return;
         if(current!=null&&current!=next)current.setVisibility(View.GONE);
         current=next;current.setVisibility(View.VISIBLE);browserPane.setVisibility(View.VISIBLE);
-        local.setVisibility(View.INVISIBLE);current.requestFocus();site();visible();tone(lightTheme);
+        local.setVisibility(View.INVISIBLE);current.requestFocus();site();visible();tone(theme);
     }
     void showDesk(){
         if(local==null||browserPane==null)return;
-        browserPane.setVisibility(View.GONE);local.setVisibility(View.VISIBLE);local.requestFocus();visible();tone(lightTheme);
+        browserPane.setVisibility(View.GONE);local.setVisibility(View.VISIBLE);local.requestFocus();visible();tone(theme);
         site();
         if(current!=null)send(object("type","backToDesk"));
     }
@@ -433,14 +436,32 @@ public final class MainActivity extends Activity {
                     .setType("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),DOC);}
                 catch(Exception e){docTicket=0;fail(t,"invalid");}
                 break;
-            case "tone":tone(a.optBoolean("light"));break;
+            case "tone":tone(a.optString("shade","glass"));break;
             default:fail(t,"unknown");
         }
     }
-    void tone(boolean light){
-        lightTheme=light;light=light&&!showing();
-        int bg=light?Color.rgb(243,246,251):Color.rgb(15,27,48);
+    static int chromeColor(String shade){
+        switch(shade){
+            case "ink":return Color.BLACK;
+            case "forest":return 0xff0e2524;
+            case "dark":return 0xff15161a;
+            case "plum":return 0xff241731;
+            case "paper":return 0xfff4f5f9;
+            case "ice":return 0xffe6f3ff;
+            case "mint":return 0xffe3f7ef;
+            case "dune":return 0xfff6eddf;
+            case "lilac":return 0xfff1eaff;
+            case "offline":return 0xff121a29;
+            default:return 0xff111a2f;
+        }
+    }
+    void tone(String shade){
+        theme=shade;
+        int bg=showing()?0xff121e33:chromeColor(shade);
+        boolean light=Color.luminance(bg)>0.5f;
         root.setBackgroundColor(bg);
+        if(local!=null&&!showing())local.setBackgroundColor(bg);
+        if(Build.VERSION.SDK_INT>=29)getWindow().setNavigationBarContrastEnforced(false);
         getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);
         if(Build.VERSION.SDK_INT>=30){
             WindowInsetsController c=getWindow().getInsetsController();

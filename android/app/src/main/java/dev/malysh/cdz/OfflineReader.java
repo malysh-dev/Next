@@ -63,7 +63,7 @@ final class OfflineReader {
         if(!app.stopped)Toast.makeText(app,text,Toast.LENGTH_LONG).show();
     }
     OfflineReader(MainActivity app){
-        this.app=app;app.tone(false);
+        this.app=app;app.tone("offline");
         column=box(false);column.setPadding(dp(19),dp(18),dp(19),dp(32));
         scroll=new ScrollView(app);scroll.setBackgroundColor(PAPER);
         scroll.addView(column,new ScrollView.LayoutParams(-1,-2));

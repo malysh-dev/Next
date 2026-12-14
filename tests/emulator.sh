@@ -7,10 +7,21 @@ if [[ ! -w /dev/kvm ]]; then
   sudo setfacl -m "u:$(id -un):rw" /dev/kvm
 fi
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+export ANDROID_USER_HOME="$RUNNER_TEMP/cdz-user"
+export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 image='system-images;android-35;default;x86_64'
 apk='artifacts/android/CDZ-Test.apk'
 sdkmanager 'emulator' "$image" > "$RUNNER_TEMP/cdz-sdk.log" || { tail -c 900 "$RUNNER_TEMP/cdz-sdk.log"; exit 1; }
-printf 'no\n' | avdmanager create avd --name cdz_ci --package "$image" --device pixel_5
+device="$ANDROID_AVD_HOME/cdz_ci.avd"
+printf 'no\n' | avdmanager create avd -n cdz_ci -k "$image" -p "$device" -d pixel_5
+test -s "$device/config.ini"
+# Some releases of avdmanager write the descriptor under the XDG config home.
+if [[ ! -s "$ANDROID_AVD_HOME/cdz_ci.ini" ]]; then
+  printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$device" > "$ANDROID_AVD_HOME/cdz_ci.ini"
+fi
+emulator -list-avds | grep -Fx cdz_ci
 export ANDROID_SERIAL=emulator-5564
 adb start-server
 emulator @cdz_ci -port 5564 -accel on -gpu swiftshader_indirect -no-window -no-audio -no-snapshot -no-boot-anim -camera-back none -camera-front none -cores 2 -memory 3072 > "$RUNNER_TEMP/cdz-emulator.log" 2>&1 &
@@ -24,7 +35,12 @@ cleanup() {
   timeout 6 adb emu kill || true
 }
 trap cleanup EXIT
-timeout 130 adb wait-for-device
+for i in {1..70}; do
+  kill -0 "$emu"
+  if adb devices | grep -q "^$ANDROID_SERIAL[[:space:]]"; then break; fi
+  sleep 2
+done
+timeout 60 adb wait-for-device
 for i in {1..100}; do
   kill -0 "$emu"
   boot=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r') || true
@@ -34,7 +50,7 @@ done
 test "$boot" = 1
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
-adb shell dumpsys webviewupdate | head -n 6
+adb shell dumpsys webviewupdate | sed -n '1,6p'
 adb install -t "$apk"
 for round in 1 2; do
   adb shell am start -W -n dev.malysh.cdz.mock/dev.malysh.cdz.MainActivity --ei runChecks "$round"

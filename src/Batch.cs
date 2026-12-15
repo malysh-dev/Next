@@ -81,32 +81,31 @@ namespace Cdz {
     async Task SubmitBatch(int[] numbers){
       if(!RequireAI())return;
       if(working||collected.Count==0||numbers==null||ExamKey()!=collectedPage){Toast("Откройте исходную работу и соберите вопросы заново.");return;}
-      var selectedQs=collected.Where(q=>numbers.Contains(q.number)).ToList();
+      var selectedQs=collected.Where(q=>numbers.Contains(q.number)).GroupBy(DraftKey).Select(g=>g.First()).ToList();
       if(selectedQs.Count==0)return;
-      if(data.drafts.Count(d=>d.pending)+selectedQs.Count>28){Toast("Недостаточно места в очереди. Снимите часть отметок.");return;}
+      foreach(var q in selectedQs)Models.Validate(q);
+      var newKeys=new HashSet<string>(selectedQs.Select(DraftKey));
+      if(data.drafts.Count(d=>d.pending&&!newKeys.Contains(d.key))+newKeys.Count>28){Toast("Недостаточно места в очереди. Снимите часть отметок.");return;}
       string group=Guid.NewGuid().ToString("N");
-      var jobs=new List<Draft>();
+      var rows=new List<Draft>();
       foreach(var q in selectedQs) {
-        Models.Validate(q);
         string key=DraftKey(q);
         var existing=data.drafts.Find(row=>row.key==key);
-        if(existing!=null){
-          existing.question.stamp=q.stamp;existing.question.number=q.number;
-          if(!existing.pending&&!existing.answers.Any(a=>a.error!=null))continue;
-          data.drafts.Remove(existing);
-        }
+        if(existing!=null)data.drafts.Remove(existing);
         string label=q.body.Replace("\n"," ").Trim();
         if(label.Length>68)label=label.Substring(0,66)+"…";
-        var d=existing??new Draft{question=q,key=key,created=Data.Now,label=label};
-        d.pending=true;d.group=group;jobs.Add(d);
+        var d=existing??new Draft{key=key,created=Data.Now,label=label};
+        d.pending=d.pending||d.answers.Count==0||d.answers.Any(a=>!String.IsNullOrEmpty(a.error)||Models.Same(q,a.answer)=="");
+        d.question=q;d.group=group;rows.Add(d);
       }
       collected.Clear();
-      if(jobs.Count==0){Send();Toast("Эти вопросы уже разобраны. Откройте историю.");return;}
-      while(data.drafts.Count+jobs.Count>28)data.drafts.RemoveAt(data.drafts.FindLastIndex(d=>!d.pending));
-      data.drafts.InsertRange(0,jobs);
-      lastDraft=jobs[0].key;Save();ShowDraft(lastDraft);Send();
-      if(data.cooldown>DateTime.UtcNow){Toast("Вопросы сохранены до повтора.");return;}
-      await RunGroup(jobs);
+      while(data.drafts.Count+rows.Count>28)data.drafts.RemoveAt(data.drafts.FindLastIndex(d=>!d.pending));
+      data.drafts.InsertRange(0,rows);
+      var jobs=rows.Where(d=>d.pending).ToList();
+      lastDraft=rows[0].key;Save();ShowDraft(lastDraft);Send();
+      if(jobs.Count==0){Toast("Открыли сохранённые ответы. Новых запросов к ИИ не было.");return;}
+      if(NextAI>DateTime.UtcNow){Toast("Вопросы сохранены до повтора.");return;}
+      await RunGroup(jobs,true);
     }
     async Task FindQuestion(string key){
       var draft=data.drafts.Find(d=>d.key==key);

@@ -11,19 +11,36 @@ using System.Text.RegularExpressions;
 namespace Cdz {
   public static partial class Models {
     const string Api="https://opencode.ai/inference/openai/v1";
+    const string ZaiApi="https://api.z.ai/api/paas/v4/chat/completions";
+    const string ZaiPrices="https://docs.z.ai/guides/overview/pricing.md";
+    public const string ZaiText="glm-4.7-flash", ZaiVision="glm-4.6v-flash";
+    public static bool ZaiModel(string id){return id==ZaiText||id==ZaiVision;}
+    public static string ZaiFor(Question q){return String.IsNullOrEmpty(q.image)?ZaiText:ZaiVision;}
+    public static string ModelName(string id){
+      switch(id){
+        case Mimo:return "MiMo";
+        case Hy:return "Hy4";
+        case ZaiText:return "GLM-4.7-Flash";
+        case ZaiVision:return "GLM-4.6V-Flash";
+        default:throw new InvalidDataException();
+      }
+    }
     public static bool KeyValid(string key){
       return Regex.IsMatch(key??"",@"\A[A-Za-z0-9._~-]{12,512}\z");
     }
     public static string[] Selected(string mode){
       return mode=="mimo"?new[]{Mimo}:mode=="hy"?new[]{Hy}:new[]{Mimo,Hy};
     }
-    static string Request(string route,string body,string key,CancellationToken cancel){
+    static string Request(string route,string body,string key,CancellationToken cancel,bool zai=false){
       cancel.ThrowIfCancellationRequested();
-      var request=(HttpWebRequest)WebRequest.Create(Api+route);
+      if(body==null?key!=null||route!="/models":!KeyValid(key)||route!="/chat/completions")throw new InvalidDataException();
+      var url=zai?(body==null?ZaiPrices:ZaiApi):Api+route;
+      var request=(HttpWebRequest)WebRequest.Create(url);
       request.AllowAutoRedirect=false;
       request.ReadWriteTimeout=request.Timeout=body==null?18000:140000;
       request.AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate;
-      request.Accept="application/json";
+      request.Accept=zai&&body==null?"text/markdown, text/plain":"application/json";
+      request.UserAgent="CdzDesk/3.1 (Windows)";
       using(cancel.Register(request.Abort)){
         if(body!=null){
           request.Method="POST";
@@ -68,6 +85,23 @@ namespace Cdz {
     public static bool CheckApi(string id,CancellationToken cancel){
       return Approved(id)&&ApiFree(Request("/models",null,null,cancel),id);
     }
+    // Z.ai publishes the standard price table as Markdown. Require one exact
+    // model row and all four free columns. A changed format stops the request.
+    public static bool ZaiFree(string raw,string id){
+      if(!ZaiModel(id)||String.IsNullOrEmpty(raw)||raw.Length>512000)return false;
+      int found=0;
+      foreach(string line in raw.Split('\n')){
+        string row=line.Trim().TrimStart('>').Trim();
+        if(!row.StartsWith("|",StringComparison.Ordinal))continue;
+        var cells=row.Split('|').Select(s=>s.Trim()).ToArray();
+        if(cells.Length<2||!String.Equals(cells[1],id,StringComparison.OrdinalIgnoreCase))continue;
+        if(++found!=1||cells.Length!=7||cells[6]!=""||cells.Skip(2).Take(4).Any(c=>c!="Free"))return false;
+      }
+      return found==1;
+    }
+    public static bool CheckZai(string id,CancellationToken cancel){
+      return ZaiModel(id)&&ZaiFree(Request("/models",null,null,cancel,true),id);
+    }
     static object MakeContent(IList<Question> qs){
       if(qs.Count>1)return GroupPrompt(qs);
       var q=qs[0];var prompt=Prompt(q);
@@ -84,6 +118,7 @@ namespace Cdz {
     }
     public static List<Answer> FromChat(string raw,string id,IList<Question> qs){
       var response=Data.Read<Dictionary<string,object>>(raw);
+      if(ZaiModel(id)&&(!response.ContainsKey("model")||!String.Equals((string)response["model"],id,StringComparison.OrdinalIgnoreCase)))throw new InvalidDataException();
       var choice=Obj(((System.Collections.IList)response["choices"])[0]);
       var message=Obj(choice["message"]);
       if((string)choice["finish_reason"]!="stop"||message.ContainsKey("tool_calls")&&message["tool_calls"]!=null)throw new InvalidDataException();
@@ -92,14 +127,23 @@ namespace Cdz {
       return qs.Count>1?ParseGroup(row,id,qs):new List<Answer>{Parse(row,id,qs[0])};
     }
     public static List<Answer> ViaKey(string id,IList<Question> qs,string key,CancellationToken cancel){
+      return KeyRequest(id,qs,key,cancel,false);
+    }
+    public static List<Answer> ViaZai(string id,IList<Question> qs,string key,CancellationToken cancel){
+      return KeyRequest(id,qs,key,cancel,true);
+    }
+    static List<Answer> KeyRequest(string id,IList<Question> qs,string key,CancellationToken cancel,bool zai){
       Func<string,List<Answer>> error=msg=>qs.Select(x=>new Answer{model=id,error=msg}).ToList();
       try{
-        if(!Approved(id)||qs.Count==0||qs.Count>25||qs.Count>1&&qs.Any(x=>x.image!=""||x.mode=="written"))return error("invalid");
+        if(qs.Count==0||qs.Count>25||qs.Count>1&&qs.Any(x=>x.image!=""||x.mode=="written"))return error("invalid");
+        if(zai?id!=ZaiFor(qs[0]):!Approved(id))return error("invalid");
         if(!KeyValid(key))return error("auth");
         foreach(var q in qs)Validate(q);
-        if(!CheckApi(id,cancel))return error("price");
-        var options=new {model=id,messages=new[]{new {role="user",content=MakeContent(qs)}},stream=false};
-        string raw=Request("/chat/completions",Data.Pack(options),key,cancel);
+        if(!(zai?CheckZai(id,cancel):CheckApi(id,cancel)))return error("price");
+        var messages=new[]{new {role="user",content=MakeContent(qs)}};
+        string body=zai?Data.Pack(new {model=id,messages,stream=false,thinking=new {type="disabled"},max_tokens=qs.Count>1?8192:4096})
+          :Data.Pack(new {model=id,messages,stream=false});
+        string raw=Request("/chat/completions",body,key,cancel,zai);
         if(raw.Contains(key))return error("invalid");
         return FromChat(raw,id,qs);
       }catch(OperationCanceledException){return error("cancelled");}

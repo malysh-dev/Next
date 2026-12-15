@@ -47,7 +47,7 @@ namespace Cdz {
       if(name.Length>68)name=name.Substring(0,66)+"…";
       draft=new Draft{key=key,question=q,created=Data.Now,label=name.Length==0?"Снимок задания":name,pending=true};
       data.drafts.Insert(0,draft);lastDraft=key;Save();
-      if(data.cooldown>DateTime.UtcNow){Send();Toast("Вопрос сохранён до следующей проверки лимита.");return;}
+      if(NextAI>DateTime.UtcNow){Send();Toast("Вопрос сохранён до следующей проверки лимита.");return;}
       await RunDraft(draft);
     }
     async Task RetryOne(){
@@ -59,36 +59,53 @@ namespace Cdz {
     async Task RunDraft(Draft d,bool automatic=false){
       await RunGroup(new List<Draft>{d},automatic);
     }
+    Func<string,IList<Question>,CancellationToken,List<Answer>> askGroup;
     async Task RunGroup(List<Draft> jobs,bool automatic=false){
-      if(working||closed||!HasAI)return;
-      if(data.cooldown>DateTime.UtcNow){Toast("Следующая бесплатная попытка будет доступна позже.");return;}
+      if(working||closed||!HasAI||jobs.Count==0)return;
+      if(NextAI>DateTime.UtcNow){Toast("Следующая бесплатная попытка будет доступна позже.");return;}
       working=true;
       if(!automatic)lastDraft=jobs[0].key;
       job=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
       var token=job.Token;
       try{
-        var models=Models.Selected(data.mode);
-        foreach(var d in jobs){Models.Validate(d.question);d.pending=true;d.answers.RemoveAll(a=>!models.Contains(a.model));}
-        foreach(string id in models){
-          var need=jobs.Where(d=>!d.answers.Any(a=>a.model==id&&String.IsNullOrEmpty(a.error))).ToList();
+        var models=PickModels(jobs[0].question);
+        foreach(var d in jobs){
+          d.question.grade=data.shelf.grade;Models.Validate(d.question);d.pending=true;
+          d.answers.RemoveAll(a=>!String.IsNullOrEmpty(a.error)||!models.Contains(a.model)&&!UsingZai);
+        }
+        var plan=new Queue<string>(models);
+        while(plan.Count>0){
+          string id=plan.Dequeue();
+          bool zai=Models.ZaiModel(id);
+          var need=jobs.Where(d=>!d.answers.Any(a=>(a.model==id||zai)&&String.IsNullOrEmpty(a.error))).ToList();
           if(!need.Any())continue;
-          waitText=id==Models.Mimo?"MiMo решает…":"Hy4 проверяет независимо…";Send();
-          var results=await Task.Run(()=>RequestAnswers(id,need.Select(d=>d.question).ToList(),token),token);
+          waitText=Models.ModelName(id)+(id==Models.Hy&&data.mode=="both"?" проверяет независимо…":" решает…");
+          CountAttempt(id);Send();
+          var ask=askGroup??RequestAnswers;
+          var results=await Task.Run(()=>ask(id,need.Select(d=>d.question).ToList(),token),token);
+          token.ThrowIfCancellationRequested();
           if(closed)return;
           for(int i=0;i<need.Count;i++){
-            need[i].answers.RemoveAll(a=>a.model==id);need[i].answers.Add(results[i]);
+            need[i].answers.RemoveAll(a=>a.model==id||zai&&!String.IsNullOrEmpty(a.error));
+            need[i].answers.Add(results[i]);
+          }
+          var transient=results.FirstOrDefault(a=>Retryable(a.error));
+          if(transient!=null){
+            PauseService(zai,transient.error);plan.Clear();
+            if(CanFallBack(id,transient.error))plan.Enqueue(Models.ZaiFor(jobs[0].question));
           }
           Save();Send();
-          if(token.IsCancellationRequested||results.Any(a=>a.error=="limit"||a.error=="auth"))break;
+          if(results.Any(a=>a.error=="auth"))break;
         }
-        foreach(var d in jobs)d.pending=d.answers.Any(a=>a.error=="limit"||a.error=="unavailable"||a.error=="timeout")&&!token.IsCancellationRequested;
+        foreach(var d in jobs){
+          if(Backup&&d.answers.Any(a=>String.IsNullOrEmpty(a.error)))d.answers.RemoveAll(a=>Retryable(a.error));
+          d.pending=d.answers.Any(a=>Retryable(a.error))&&!token.IsCancellationRequested;
+        }
         if(jobs.Any(d=>d.pending)){
-          data.cooldown=DateTime.UtcNow.AddHours(jobs.Any(d=>d.answers.Any(a=>a.error=="limit"))?6:1);
           if(automatic)Notify("Часть ответов пока недоступна. Вопросы остались в очереди.",true);
         }else if(!token.IsCancellationRequested){
-          if(jobs.All(d=>d.answers.Count==models.Length&&d.answers.All(a=>a.error==null))){
-            data.cooldown=DateTime.MinValue;
-            Notify(models.Length==1?"Разбор готов. Проверьте ответ модели.":"Разбор готов. Ответы совпали в "+jobs.Count(d=>Models.Consensus(d)!="")+" из "+jobs.Count+" вопросов.",true);
+          if(jobs.All(d=>d.answers.Count>0&&d.answers.All(a=>a.error==null))){
+            Notify(jobs.Any(d=>d.answers.Count==1)?"Разбор готов. Проверьте ответ модели.":"Разбор готов. Ответы совпали в "+jobs.Count(d=>Models.Consensus(d)!="")+" из "+jobs.Count+" вопросов.",true);
           }
         }
       }catch(OperationCanceledException){foreach(var d in jobs)d.pending=false;}

@@ -14,10 +14,37 @@ namespace Cdz {
     Form widget;
     Label widgetDay,widgetText,widgetSubjects;
     string widgetDate;
-    bool HasAI {get{return data.provider=="free"||data.provider=="key"&&Models.KeyValid(data.apiKey);}}
-    bool CanCompare {get{return HasAI&&data.mode=="both";}}
+    bool HasAI {get{return data.provider=="free"||data.provider=="key"&&Models.KeyValid(data.apiKey)||data.provider=="zai"&&Models.KeyValid(data.zaiKey);}}
+    bool CanCompare {get{return HasAI&&!UsingZai&&data.mode=="both";}}
+    bool Backup {get{return HasAI&&data.provider!="zai"&&data.zaiBackup&&Models.KeyValid(data.zaiKey);}}
+    bool UsingZai {get{return data.provider=="zai"||Backup&&data.cooldown>DateTime.UtcNow;}}
+    DateTime NextAI {get{
+      if(!HasAI)return DateTime.MinValue;
+      if(data.provider=="zai")return data.zaiCooldown;
+      return Backup&&data.zaiCooldown<data.cooldown?data.zaiCooldown:data.cooldown;
+    }}
+    static string PauseLabel(DateTime t){return t>DateTime.UtcNow?t.AddHours(3).ToString("dd.MM HH:mm"):"";}
+    string PauseStatus {get{return PauseLabel(data.cooldown)+"|"+PauseLabel(data.zaiCooldown);}}
+    static bool Retryable(string code){return code=="limit"||code=="timeout"||code=="unavailable";}
+    void PauseService(bool zai,string issue){
+      if(!Retryable(issue))return;
+      var until=DateTime.UtcNow.AddMinutes(issue=="limit"?(zai?15:360):60);
+      if(zai){if(until>data.zaiCooldown)data.zaiCooldown=until;}
+      else if(until>data.cooldown)data.cooldown=until;
+    }
+    void CountAttempt(string id){
+      string today=Data.Today.ToString("yyyy-MM-dd");
+      if(data.attemptDay!=today){data.attemptDay=today;data.ocAttempts=data.zaiAttempts=0;}
+      if(Models.ZaiModel(id))data.zaiAttempts++;else data.ocAttempts++;
+    }
+    string[] PickModels(Question q){return UsingZai?new[]{Models.ZaiFor(q)}:Models.Selected(data.mode);}
+    bool CanFallBack(string id,string issue){return Backup&&!Models.ZaiModel(id)&&Retryable(issue)&&data.zaiCooldown<=DateTime.UtcNow;}
     object AIState(){
-      return new {data.provider,data.mode,hasKey=Models.KeyValid(data.apiKey),status=connection,error=connectionError};
+      bool today=data.attemptDay==Data.Today.ToString("yyyy-MM-dd");
+      return new {data.provider,data.mode,hasKey=Models.KeyValid(data.apiKey),status=connection,error=connectionError,
+        hasZaiKey=Models.KeyValid(data.zaiKey),backup=data.zaiBackup,usingZai=UsingZai,
+        ocRetry=PauseLabel(data.cooldown),zaiRetry=PauseLabel(data.zaiCooldown),
+        ocAttempts=today?data.ocAttempts:0,zaiAttempts=today?data.zaiAttempts:0};
     }
     void Post(object message){
       if(!closed&&ui.CoreWebView2!=null&&Host(ui)==Data.UiHost)ui.CoreWebView2.PostWebMessageAsJson(Data.Pack(message));
@@ -28,50 +55,71 @@ namespace Cdz {
     }
     void ConnectionOption(MessageIn m){
       if(working){Send();return;}
-      if(m.action=="aiProvider"&&new[]{"disabled","free","key"}.Contains(m.text))data.provider=m.text;
+      if(m.action=="aiProvider"&&new[]{"disabled","free","key","zai"}.Contains(m.text)){
+        data.provider=m.text;
+        if(m.text=="disabled"||m.text=="zai")data.zaiBackup=false;
+      }
       else if(m.action=="aiMode"&&new[]{"both","mimo","hy"}.Contains(m.text))data.mode=m.text;
+      else if(m.action=="zaiBackup"&&(data.provider=="free"||data.provider=="key")){
+        data.zaiBackup=m.value&&Models.KeyValid(data.zaiKey);
+      }else if(m.action=="zaiKey"&&data.provider!="disabled"){
+        if(!Models.KeyValid(m.text)||m.text==data.apiKey){Toast("Введите отдельный ключ Z.ai.");return;}
+        data.zaiKey=m.text;Toast("Ключ Z.ai сохранён на устройстве.");
+      }else if(m.action=="forgetZai"){
+        data.zaiKey="";data.zaiBackup=false;
+        if(data.provider=="zai")data.provider="disabled";
+      }
       else if(m.action=="aiKey"&&data.provider=="key"){
-        if(!Models.KeyValid(m.text)){Toast("Проверьте ключ OpenCode.");return;}
+        if(!Models.KeyValid(m.text)||m.text==data.zaiKey){Toast("Проверьте ключ OpenCode.");return;}
         data.apiKey=m.text;Toast("Ключ сохранён в профиле Windows.");
       }else if(m.action=="forgetKey"){
         data.apiKey="";
-        if(data.provider=="key")data.provider="disabled";
+        if(data.provider=="key"){data.provider="disabled";data.zaiBackup=false;}
       }else return;
       if(!HasAI)data.prepare=false;
       connection="";connectionError=false;
       Save();Send();
     }
     List<Answer> RequestAnswers(string id,IList<Question> qs,CancellationToken cancel){
-      if(!HasAI||!Models.Selected(data.mode).Contains(id))throw new InvalidOperationException();
+      if(Models.ZaiModel(id)){
+        if(!Models.KeyValid(data.zaiKey)||data.provider=="disabled"||!(data.provider=="zai"||Backup||checkingZai))throw new InvalidOperationException();
+        return Models.ViaZai(id,qs,data.zaiKey,cancel);
+      }
+      if(!HasAI||data.provider=="zai"||!Models.Selected(data.mode).Contains(id))throw new InvalidOperationException();
       return data.provider=="key"?Models.ViaKey(id,qs,data.apiKey,cancel):Models.AskMany(id,qs,cancel);
     }
-    async Task TestConnection(){
-      if(working||scanning||!RequireAI())return;
-      if(data.cooldown>DateTime.UtcNow){Toast("Дождитесь следующей бесплатной попытки.");return;}
+    bool checkingZai;
+    async Task TestConnection(bool reserve=false){
+      if(working||scanning||data.provider=="disabled")return;
+      if(reserve?!Models.KeyValid(data.zaiKey):!RequireAI())return;
+      bool direct=reserve||data.provider=="zai";
+      if((direct?data.zaiCooldown:data.cooldown)>DateTime.UtcNow){Toast("Дождитесь следующей бесплатной попытки.");return;}
+      checkingZai=direct;
       working=true;job=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
       var token=job.Token;
-      var models=Models.Selected(data.mode);
+      var models=direct?new[]{Models.ZaiText}:Models.Selected(data.mode);
       int ok=0;string issue="";
       try{
         connection="Проверяем подключение…";connectionError=false;
         foreach(var id in models){
-          waitText="Подключение · "+(id==Models.Mimo?"MiMo":"Hy4");Send();
+          waitText="Подключение · "+Models.ModelName(id);CountAttempt(id);Send();
           var q=new Question{body="Сколько будет 2 + 2? Ответь одной цифрой."};
           var result=await Task.Run(()=>askWritten(id,q,token),token);
           token.ThrowIfCancellationRequested();
-          if(result.error=="limit"){data.cooldown=DateTime.UtcNow.AddHours(6);issue="limit";break;}
+          if(Retryable(result.error)){PauseService(direct,result.error);issue=result.error;break;}
           if(result.error=="auth"){issue="auth";break;}
           if(result.error==null&&result.answer=="4")ok++;
           else issue=result.error??"invalid";
         }
         connectionError=ok<models.Length;
-        connection=!connectionError?(ok==2?"Обе модели ответили верно":"Модель ответила верно"):
-          issue=="auth"?"Проверьте ключ и доступ OpenCode":issue=="price"?"Бесплатный доступ не подтверждён":
-          issue=="limit"?"Временный лимит OpenCode":ok>0?"Ответила одна из двух моделей":"Нет верного ответа. Повторите позже.";
+        string service=direct?"Z.ai":"OpenCode";
+        connection=!connectionError?(direct?"Z.ai ответил верно":ok==2?"Обе модели ответили верно":"Модель ответила верно"):
+          issue=="auth"?"Проверьте ключ и доступ "+service:issue=="price"?"Бесплатный доступ не подтверждён":
+          issue=="limit"?"Временный лимит "+service:ok>0?"Ответила одна из двух моделей":"Нет верного ответа. Повторите позже.";
       }catch(OperationCanceledException){connection="Проверка отменена";}
-       catch{connection="Проверьте доступ к OpenCode";connectionError=true;}
+       catch{connection=direct?"Проверьте доступ к Z.ai":"Проверьте доступ к OpenCode";connectionError=true;}
       finally{
-        working=false;waitText="";job.Dispose();job=null;
+        checkingZai=false;working=false;waitText="";job.Dispose();job=null;
         if(!closed){Save();Send();}
       }
     }

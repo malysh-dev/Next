@@ -76,7 +76,7 @@ namespace Cdz {
         cards=cards.Where(c=>Data.Due(c.date,day)>=day).GroupBy(c=>c.url).Select(g=>g.First()).OrderBy(c=>Data.Due(c.date,day)).ToList();
         if(cards.Count>180){missing+=cards.Count-180;cards=cards.Take(180).ToList();}
         var oldIds=new HashSet<string>(data.notes.Select(n=>n.id));
-        data.notes=Notes.Merge(data.notes,cards,library,missing>0,day);
+        data.notes=Notes.Merge(data.notes,cards,library,missing>0,day,data.shelf);
         data.days=cards.Select(x=>Data.Due(x.date,day).ToString("yyyy-MM-dd")).Distinct().OrderBy(x=>x).ToList();
         int written=data.notes.Count(n=>!n.done&&!oldIds.Contains(n.id));
         var withMaterial=cards.Where(c=>c.count>0).ToList();

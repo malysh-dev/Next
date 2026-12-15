@@ -17,6 +17,9 @@ import org.xmlpull.v1.XmlPullParser;
 /** Direct HTTPS only. Public book requests and model requests share no cookies. */
 final class Services {
     static final String API="https://opencode.ai/inference/openai/v1";
+    static final String ZAPI="https://api.z.ai/api/paas/v4/chat/completions";
+    static final String ZPRICE="https://docs.z.ai/guides/overview/pricing.md";
+    static final String ZTEXT="glm-4.7-flash",ZVISION="glm-4.6v-flash";
     static final String MIMO="mimo-v2.6-flash-free", HY="hy4-flash-free";
     static final String KEY="[A-Za-z0-9._~-]{12,512}";
     static final String IMG="https://budu5\\.com/files/panelimage/(?:[0-9]{1,9}/){3}[0-9]{1,10}\\.(?:png|jpe?g)";
@@ -50,9 +53,10 @@ final class Services {
         try{
             h.setConnectTimeout(16000);h.setReadTimeout(body==null?21000:130000);
             h.setInstanceFollowRedirects(false);h.setUseCaches(false);
-            h.setRequestProperty("User-Agent","CdzDesk/3.0 (Android)");
+            h.setRequestProperty("User-Agent","CdzDesk/3.1 (Android)");
             h.setRequestProperty("Accept",mime);
             if(body!=null){
+                if(!(ZAPI.equals(url)||(API+"/chat/completions").equals(url))||key==null||!key.matches(KEY))throw new Problem("invalid");
                 h.setRequestMethod("POST");h.setDoOutput(true);
                 h.setRequestProperty("Authorization","Bearer "+key);
                 h.setRequestProperty("Content-Type","application/json; charset=utf-8");
@@ -79,7 +83,7 @@ final class Services {
             if(op.outWidth<=0||op.outWidth>4096||op.outHeight<=0||op.outHeight>4096||op.outWidth*op.outHeight>8000000)throw new IOException();
             return "data:"+type+";base64,"+Base64.encodeToString(raw,Base64.NO_WRAP);
         }
-        if(!source(url)&&!url.matches("https://budu5\\.com/gdz/view/(?:322|160|63)"))throw new IOException();
+        if(!source(url)&&!url.matches("https://budu5\\.com/gdz/view/(?:322|160|63|154|74|87|135|22|37|61|102|73|82|84|93|106|117|119|236|296|342|332|341|345|348|352|355|356|358|359|366|365|371|370)"))throw new IOException();
         return new String(fetch(url,2500000,"text/html",null,null,g),StandardCharsets.UTF_8);
     }
     static boolean zero(Object value)throws Exception{
@@ -90,6 +94,7 @@ final class Services {
         return prices.length()>0;
     }
     static boolean free(JSONObject catalog,String id)throws Exception{
+        if(!(MIMO.equals(id)||HY.equals(id)))return false;
         JSONArray list=catalog.getJSONArray("data");
         int found=0;
         for(int i=0;i<list.length();i++){
@@ -110,13 +115,33 @@ final class Services {
         }
         return found==1;
     }
+    static boolean zaiFree(String table,String id){
+        if(!(ZTEXT.equals(id)||ZVISION.equals(id))||table==null||table.length()>512000)return false;
+        int matches=0;
+        for(String line:table.split("\n")){
+            String row=line.trim().replaceFirst("^>+","").trim();
+            if(!row.startsWith("|"))continue;
+            String[] fields=row.split("\\|",-1);
+            if(fields.length<2||!fields[1].trim().equalsIgnoreCase(id))continue;
+            if(++matches!=1||fields.length!=7||!fields[6].trim().isEmpty())return false;
+            for(int i=2;i<=5;i++)if(!fields[i].trim().equals("Free"))return false;
+        }
+        return matches==1;
+    }
     String answer(Context ctx,JSONObject args,int g)throws Exception{
         String id=args.getString("model"),text=args.getString("text"),img=args.optString("image");
-        String key=Vault.read(ctx,"access");
+        boolean zai=ZTEXT.equals(id)||ZVISION.equals(id);
+        if(zai&&!(img.isEmpty()?ZTEXT:ZVISION).equals(id))throw new Problem("invalid");
+        if(!(MIMO.equals(id)||HY.equals(id)||zai)||text.length()>85000||text.length()==0||img.length()>3400000)throw new Problem("invalid");
+        String key=Vault.read(ctx,zai?"zai":"access");
         if(!key.matches(KEY))throw new Problem("auth");
-        if(!(MIMO.equals(id)||HY.equals(id))||text.length()>85000||text.length()==0||img.length()>3400000)throw new Problem("invalid");
-        JSONObject catalog=new JSONObject(new String(fetch(API+"/models",6000000,"application/json",null,null,g),StandardCharsets.UTF_8));
-        if(!free(catalog,id))throw new Problem("price");
+        if(zai){
+            String prices=new String(fetch(ZPRICE,512000,"text/markdown",null,null,g),StandardCharsets.UTF_8);
+            if(!zaiFree(prices,id))throw new Problem("price");
+        }else{
+            JSONObject catalog=new JSONObject(new String(fetch(API+"/models",6000000,"application/json",null,null,g),StandardCharsets.UTF_8));
+            if(!free(catalog,id))throw new Problem("price");
+        }
         JSONObject user=new JSONObject().put("role","user").put("content",text);
         if(!img.isEmpty()){
             if(!img.startsWith("data:image/png;base64,"))throw new Problem("invalid");
@@ -124,10 +149,13 @@ final class Services {
             parts.put(new JSONObject().put("type","image_url").put("image_url",new JSONObject().put("url",img)));
             user.put("content",parts);
         }
-        String request=new JSONObject().put("model",id).put("stream",false).put("messages",new JSONArray().put(user)).toString();
-        String raw=new String(fetch(API+"/chat/completions",400000,"application/json",request,key,g),StandardCharsets.UTF_8);
+        JSONObject request=new JSONObject().put("model",id).put("stream",false).put("messages",new JSONArray().put(user));
+        if(zai)request.put("thinking",new JSONObject().put("type","disabled")).put("max_tokens",args.optBoolean("group")?8192:4096);
+        String raw=new String(fetch(zai?ZAPI:API+"/chat/completions",400000,"application/json",request.toString(),key,g),StandardCharsets.UTF_8);
         if(raw.contains(key))throw new Problem("invalid");
-        JSONObject choice=new JSONObject(raw).getJSONArray("choices").getJSONObject(0);
+        JSONObject response=new JSONObject(raw);
+        if(zai&&!id.equalsIgnoreCase(response.optString("model")))throw new Problem("invalid");
+        JSONObject choice=response.getJSONArray("choices").getJSONObject(0);
         JSONObject message=choice.getJSONObject("message");
         if(!"stop".equals(choice.optString("finish_reason"))||!message.isNull("tool_calls"))throw new Problem("invalid");
         return message.getString("content");

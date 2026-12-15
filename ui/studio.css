@@ -98,7 +98,7 @@ html.collapsed .sections svg{height:21px;width:21px}
 [data-density=airy] .task{min-height:90px;padding-block:18px}
 .monoIcons .subjectIcon{color:var(--secondary);background:var(--subtle)}
 #homeWidgets{margin:18px auto 6px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px}
-.unit{display:flex;align-items:center;justify-content:flex-start;gap:12px;min-width:0;border-radius:var(--radius);background:var(--sheet);backdrop-filter:var(--frost);box-shadow:inset 0 0 0 1px var(--edge),inset 0 1.5px var(--glint);padding:14px 16px}
+.unit{display:flex;align-items:center;justify-content:flex-start;gap:12px;min-width:0;border-radius:var(--radius);background:var(--sheet);backdrop-filter:var(--frost);box-shadow:0 7px 26px -14px #0003;padding:14px 16px}
 .unit small{font-size:.82rem;font-weight:470;display:block}
 .unit strong,.unit time{font-weight:620;font-size:1.04rem;line-height:1.4;font-variant-numeric:tabular-nums}
 .unit time{font-size:1.43rem;line-height:1.06}
@@ -121,7 +121,7 @@ html.collapsed .sections svg{height:21px;width:21px}
 #youtubeSlot{margin-top:7px;width:100%;min-width:200px;min-height:200px;aspect-ratio:16/9;background:#080808}
 #youtubeSlot iframe{display:block;width:100%;height:100%;min-height:200px;border:none}
 /* Settings share a single navigation pattern, including on small screens. */
-.studio[open]{display:flex;flex-direction:column;width:min(786px,calc(100vw - 40px));height:min(638px,calc(100vh - 44px));max-height:calc(100vh - 32px);padding:0;overflow:hidden;border:1px solid var(--edge);text-align:left}
+.studio[open]{display:flex;flex-direction:column;width:min(786px,calc(100vw - 40px));height:min(638px,calc(100vh - 44px));max-height:calc(100vh - 32px);padding:0;overflow:hidden;border:none;text-align:left}
 .studio>.top{flex:none;padding:17px 21px 17px 26px;margin:0;border-bottom:1px solid var(--rule)}
 .studio>.top h2{flex:1}
 .studioBody{display:grid;grid-template-columns:206px minmax(0,1fr);flex:1;min-height:0}
@@ -174,7 +174,7 @@ html .swatch[data-accent=auto]{background:conic-gradient(#69adff,#9184f2,#ef93e7
 [data-theme=forest] .liveLook:before{filter:hue-rotate(-48deg)}
 [data-theme=plum] .liveLook:before{filter:hue-rotate(42deg)}
 :is([data-theme=dark],[data-theme=ink]) .liveLook:before{filter:grayscale(1)}
-.liveLook>div{display:grid;align-items:center;grid-template-columns:auto 1fr auto;column-gap:13px;padding:12px 20px;width:min(100%,340px);margin:auto;border-radius:13px;background:var(--sheet);backdrop-filter:var(--frost);box-shadow:inset 0 1px var(--glint),inset 0 0 0 1px var(--edge)}
+.liveLook>div{display:grid;align-items:center;grid-template-columns:auto 1fr auto;column-gap:13px;padding:12px 20px;width:min(100%,340px);margin:auto;border-radius:13px;background:var(--sheet);backdrop-filter:var(--frost);box-shadow:0 7px 26px -14px #0003}
 .liveLook>div>svg,.liveLook>div>span{grid-row:1/3;color:var(--accent)}
 .liveLook>div>span{grid-column:3;display:flex;background:var(--accent);color:var(--onAccent);border-radius:50%;padding:3px}
 .liveLook>div span svg{width:15px;height:15px;stroke-width:2.7}
@@ -205,6 +205,22 @@ html .swatch[data-accent=auto]{background:conic-gradient(#69adff,#9184f2,#ef93e7
 #modeExplain,#keyPolicy{margin-top:8px}
 #aiConfig,#keyPanel{margin-top:16px}
 #keyPanel .tools{margin:11px 0}
+#aiSection :is(.reserveHead,.usageRow){display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#aiSection :is(#usagePanel,#zaiPanel){border-top:1px solid var(--rule);margin-top:12px;padding:17px 0 7px}
+#aiSection :is(#usagePanel,#zaiPanel,#autoOption) small{display:block;color:var(--secondary);line-height:1.45;font-weight:450}
+#zaiPanel label{display:block;margin:12px 0}
+#aiSection .reserveHead{margin-bottom:6px}
+#zaiPanel .option{display:flex;padding-bottom:0}
+#zaiPanel .tools{margin:10px 0;flex-wrap:wrap;gap:8px}
+#zaiPanel .tools button{flex:1;min-width:132px}
+#aiSection .usageRow{padding:10px 0;font-variant-numeric:tabular-nums}
+#usagePanel .usageRow :is(#ocPause,#zaiPause):not(:empty){color:var(--warn)}
+#aiSection .usageRow b{font-size:1.1rem;color:var(--accent)}
+#aiSection :is(#forgetKey,#forgetZai){color:var(--secondary);font-size:.875rem;min-height:36px;height:auto;padding-left:0;white-space:normal;text-align:left}
+#aiSection #openZai{padding:4px 0;gap:5px;color:var(--accent);height:auto}
+#openZai svg{width:15px;height:15px}
+#aiSection select,#aiSection input[type=password]{max-width:100%;min-width:0}
+#aiSection #zaiKey{margin-top:7px;width:100%;padding:11px 13px;border:1px solid var(--edge);background:var(--field);color:var(--primary);border-radius:11px}
 #aiGuide{margin-top:5px}
 .timeRow,.quietTime,.quietTime label{display:flex;align-items:center;gap:12px;justify-content:space-between}
 .timeRow,.quietTime{margin-top:12px}

@@ -5,6 +5,7 @@
 *.mjs text eol=lf
 *.cs text eol=lf
 *.ps1 text eol=lf
+*.iss text eol=lf
 *.sh text eol=lf
 *.js text eol=lf
 *.cjs text eol=lf

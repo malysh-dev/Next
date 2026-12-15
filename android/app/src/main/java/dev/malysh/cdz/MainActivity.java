@@ -338,7 +338,7 @@ public final class MainActivity extends Activity {
                     try{
                         String raw=Vault.read(this,"data");
                         reply(t,object("data",raw.isEmpty()?new JSONObject():new JSONObject(raw),
-                            "hasKey",!Vault.read(this,"access").isEmpty()));
+                            "hasKey",!Vault.read(this,"access").isEmpty(),"hasZaiKey",!Vault.read(this,"zai").isEmpty()));
                     }catch(Exception e){fail(t,"storage");}
                 });
                 break;
@@ -367,11 +367,24 @@ public final class MainActivity extends Activity {
                 });
                 break;
             }
-            case "key":
+            case "findBook":
+                if(!mock()&&text.length()<=300&&text.matches("[а-яА-ЯёЁa-zA-Z0-9 .,’'«»()№§–—-]+")){
+                    Uri address=Uri.parse("https://yandex.ru/search/").buildUpon().appendQueryParameter("text",text).build();
+                    try{startActivity(new Intent(Intent.ACTION_VIEW,address).addCategory(Intent.CATEGORY_BROWSABLE));}
+                    catch(ActivityNotFoundException missing){toast("Откройте поиск в браузере.");}
+                }
+                break;
+            case "openZai":
+                if(!mock())try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://z.ai/manage-apikey/apikey-list")));}
+                catch(ActivityNotFoundException missing){toast("Откройте z.ai в браузере и выберите API Keys.");}
+                break;
+            case "key":case "zaiKey":
+                if(mock()){fail(t,"invalid");break;}
                 io.execute(()->{
                     try{
-                        if(text.isEmpty())Vault.forget(this);
-                        else if(text.matches(Services.KEY))Vault.write(this,"access",text);
+                        boolean zai=op.equals("zaiKey");
+                        if(text.isEmpty())Vault.forget(this,zai);
+                        else if(text.matches(Services.KEY)&&!text.equals(Vault.read(this,zai?"access":"zai")))Vault.write(this,zai?"zai":"access",text);
                         else {fail(t,"invalid");return;}
                         reply(t,true);
                     }catch(Exception e){fail(t,"storage");}

@@ -32,7 +32,7 @@ namespace Cdz {
   }
   public class Question {
     public string body="", image="", mode="text", stamp="";
-    public int number;
+    public int number,grade=8;
     public bool quoteSelection;
     public List<string> options=new List<string>();
   }
@@ -70,8 +70,13 @@ namespace Cdz {
     public List<Note> notes=new List<Note>();
     public List<string> days=new List<string>();
     public bool prepare, imported;
+    public Bookshelf shelf=new Bookshelf();
     public Alerts alerts=new Alerts();
     public string lastReminder="",provider="disabled",mode="both",apiKey="";
+    public string zaiKey="",attemptDay="";
+    public bool zaiBackup;
+    public int ocAttempts,zaiAttempts;
+    public DateTime zaiCooldown=DateTime.MinValue;
     public int version=3;
     public Dictionary<string,string> memos=new Dictionary<string,string>();
     public string theme="glass";
@@ -146,11 +151,15 @@ namespace Cdz {
     }
     public static Cache Restore(string raw){
       var cache=Read<Cache>(raw);
+      var saved=Read<Dictionary<string,object>>(raw);
+      if(!saved.ContainsKey("shelf"))cache.shelf=Bookshelf.Previous(cache.notes);
+      else if(cache.shelf==null||cache.shelf.configured)cache.shelf=Bookshelf.Validate(cache.shelf)??new Bookshelf();
       // v2 profiles already set up to prepare notes keep the free provider.
-      if(cache.prepare&&!Read<Dictionary<string,object>>(raw).ContainsKey("provider"))cache.provider="free";
-      if(cache.provider!="key"&&cache.provider!="free")cache.provider="disabled";
+      if(cache.prepare&&!saved.ContainsKey("provider"))cache.provider="free";
+      if(cache.provider!="key"&&cache.provider!="free"&&cache.provider!="zai")cache.provider="disabled";
       if(cache.mode!="mimo"&&cache.mode!="hy")cache.mode="both";
-      if(cache.provider=="disabled"||cache.provider=="key"&&String.IsNullOrEmpty(cache.apiKey))cache.prepare=false;
+      if(cache.provider=="disabled"||cache.provider=="key"&&!Models.KeyValid(cache.apiKey)||cache.provider=="zai"&&!Models.KeyValid(cache.zaiKey))cache.prepare=false;
+      if(!Models.KeyValid(cache.zaiKey)||cache.provider=="disabled"||cache.provider=="zai")cache.zaiBackup=false;
       if(cache.memos==null)cache.memos=new Dictionary<string,string>();
       if(cache.alerts==null)cache.alerts=new Alerts();
       return cache;

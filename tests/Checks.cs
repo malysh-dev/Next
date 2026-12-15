@@ -11,6 +11,8 @@ static class Checks {
   static void Main(string[] args) {
     var today=new DateTime(2030,12,26);
     CheckPreferences();
+    CheckShelf();
+    CheckBackup();
     CheckNotes(args);
     Assert(Data.Due("27 декабря",today)==today.AddDays(1),"tomorrow");
     Assert(Data.Due("1 января",today).Year==2031,"next year");
@@ -97,6 +99,70 @@ static class Checks {
     Assert(a.Muted(day.AddHours(10))&&!a.Muted(day.AddHours(15).AddMinutes(15)),"daytime quiet hours");
     a.quietFrom=a.quietTo;
     Assert(!a.Muted(day.AddHours(15))&&Alerts.Time("00:00")&&!Alerts.Time("24:00")&&!Alerts.Time("00:60"),"valid time boundaries");
+  }
+  static void CheckBackup(){
+    string price="| GLM-4.7-Flash | Free | Free | Free | Free |";
+    string vision="> | glm-4.6v-flash | Free | Free | Free | Free |";
+    Assert(Models.ZaiFree(price+"\r\n"+vision,Models.ZaiText)&&Models.ZaiFree(vision,Models.ZaiVision),"verified text and vision pricing");
+    Assert(!Models.ZaiFree(price+"\n"+price,Models.ZaiText)&&!Models.ZaiFree(price.Replace("Flash","FlashX"),Models.ZaiText),"unknown and duplicate price rows");
+    Assert(!Models.ZaiFree(price.Replace("Free","$0.1"),Models.ZaiText)&&!Models.ZaiFree(price+" Free |",Models.ZaiText)&&!Models.ZaiFree(price,Models.Mimo),"price table fails closed");
+    Assert(!Models.Approved(Models.ZaiText)&&!Models.ZaiModel(Models.Hy)&&Models.ZaiFor(new Question{image="image"})==Models.ZaiVision&&Models.ZaiFor(new Question())==Models.ZaiText,"distinct providers");
+    var q=new Question{mode="one",body="2 + 2",options=new List<string>{"3","4"}};
+    var answer=Data.Pack(new {model=Models.ZaiText,choices=new[]{new {finish_reason="stop",message=new {content="{\"answer\":\"2\",\"why\":\"OK\"}"}}}});
+    var single=Models.FromChat(answer,Models.ZaiText,new[]{q});
+    var d=new Draft{question=q,answers=single};
+    Assert(single.Count==1&&Models.Display(d)=="Вариант 2 — 4"&&Models.Consensus(d)=="","single result visible but never auto-filled");
+    d.pending=true;Assert(Models.Display(d)==""&&Models.Consensus(d)=="","do not show incomplete review");
+    d.pending=false;d.answers.Add(new Answer{model=Models.Hy,answer="2"});
+    Assert(Models.Display(d)==""&&Models.Consensus(d)=="","a backup cannot pose as the second model");
+    bool rejected=false;
+    try{Models.FromChat(answer,Models.ZaiVision,new[]{q});}catch(InvalidDataException){rejected=true;}
+    Assert(rejected,"verify model name returned by Z.ai");
+    var cache=new Cache{provider="free",prepare=true,zaiBackup=true,zaiKey=new string('t',26),zaiAttempts=2,ocAttempts=1,zaiCooldown=DateTime.UtcNow.AddMinutes(2)};
+    var restored=Data.Restore(Data.Pack(cache));
+    Assert(restored.zaiBackup&&restored.zaiAttempts==2&&restored.ocAttempts==1&&restored.zaiCooldown>DateTime.UtcNow&&restored.cooldown<DateTime.UtcNow,"independent service clocks");
+    cache.zaiKey="";cache.provider="zai";restored=Data.Restore(Data.Pack(cache));
+    Assert(!restored.prepare&&!restored.zaiBackup,"no provider actions without key");
+  }
+  static void CheckShelf(){
+    var algebra=new BookPick{subject="Алгебра",code="b154",author="ignored"};
+    var world=new BookPick{subject="Всеобщая история",code="b356"};
+    var local=new BookPick{subject="История России",code="b355"};
+    var practice=new BookPick{subject="Практикум по математике",code="math"};
+    var other=new BookPick{subject="Физика",author="Автор примера",year="2025"};
+    var raw=new Bookshelf{grade=8,review=true,practice=true,picks=new List<BookPick>{algebra,world,local,other}};
+    var s=Bookshelf.Validate(raw);
+    Assert(s.configured&&s.review&&s.picks.First().author.Contains("Мерзляк")&&s.Code("Практикум по математике","9")=="b154","practice follows chosen algebra book");
+    Assert(s.Code("История","Стр. 19")==""&&s.Code("История","История России. Стр. 19")=="b355"&&s.Code("История","Всеобщая история. Стр. 19")=="b356","avoid ambiguous history");
+    Assert(s.Query(new Note{subject="Физика",task="Стр. 44 № 8, запишите вывод"} )=="Физика 8 класс Автор примера учебник 2025 стр. 44 № 8","custom author, no question text in search");
+    Assert(s.Query(new Note{subject="Физика",task="№ 8 https://example.invalid"})=="","private query excluded");
+    raw.picks.Add(practice);s=Bookshelf.Validate(raw);
+    Assert(!s.practice&&s.Code("Практикум по математике","9")=="math"&&s.Code("Алгебра","9")=="b154","different practice edition");
+    raw.grade=9;Assert(Bookshelf.Validate(raw)==null,"no other grade");
+    raw.grade=8;raw.picks.Add(algebra);Assert(Bookshelf.Validate(raw)==null,"no duplicate courses");
+    raw.picks.RemoveAt(raw.picks.Count-1);other.author="https://example.invalid";
+    Assert(Bookshelf.Validate(raw)==null,"no website in custom book");
+    Assert(Books.Parse("№ 26, Мерзляк","b154").problem==""&&Books.Parse("№ 26, Мерзляк","math").problem!="","conflicting authors");
+    Assert(Books.Parse("Рабочая тетрадь № 7","math").problem!=""&&Books.Parse("Вопросы для повторения № 3","geo").problem!="","workbook and revision questions are different");
+    Assert(!Notes.NeedsMaterial("Выписать из текста упр. 71 два слова")&&Notes.NeedsMaterial("Выписать из текста два слова")&&Notes.NeedsMaterial("Упр. 71 во вложении"),"known exercise with a source");
+    var n=new Note{subject="Алгебра",book="math",task="№ 45",state="waiting",queued=true,condition="before",diagram="old"};
+    n.links.Add(new SourceLink{url="https://budu5.com/gdztask/view/123"});
+    s.Bind(n);
+    Assert(n.book=="b154"&&n.condition==""&&!n.queued&&n.links.Count==0&&n.diagram==""&&n.state=="new","queued conditions cleared on change");
+    n.answer="Верное решение";n.state="ready";n.book="math";
+    n.links.Add(new SourceLink{url="https://budu5.com/gdztask/view/123"});
+    s.Bind(n);Assert(n.answer!=""&&n.bookOrigin=="math"&&n.book=="b154","preserve completed answers and flag old book");
+    var old=Data.Restore("{\"notes\":[{\"book\":\"math\"},{\"book\":\"math\"},{\"book\":\"ru\"}]}");
+    Assert(!old.shelf.configured&&old.shelf.picks.Count==2,"review previous suggestions only once");
+    var card=new Card{subject="Алгебра",date="8 сентября",task="Упр. 28",url=Data.Home+"/42_normal?active_tab=homework&sidebar=homeworks_42"};
+    var date=new DateTime(2030,9,7);
+    var saved=Notes.FromCard(card,date);saved.state="ready";saved.answer="Запись";
+    var library=new Agenda{notes=new List<Note>{saved}};
+    Assert(Notes.Merge(new List<Note>(),new[]{card},library,false,date,s).Single().answer=="","reject saved answer from wrong book");
+    saved.book="b154";
+    Assert(Notes.Merge(new List<Note>(),new[]{card},library,false,date,s).Single().answer=="Запись","reuse an exact match");
+    var lesson=new Note{book="math",subject="Алгебра",task="№ 11",state="ready",answer="Цитата",links=new List<SourceLink>{new SourceLink{url="https://ru.wikisource.org/wiki/Текст"}}};
+    s.Bind(lesson);Assert(lesson.bookOrigin=="","literature independent from textbook");
   }
   static void CheckNotes(string[] args){
     VerifyDiagrams();

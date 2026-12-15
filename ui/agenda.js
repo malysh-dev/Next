@@ -33,13 +33,7 @@ function updateWork(m){
   for(const id of ['fontUp','readerUp'])$(id).disabled=m.fontSize>=30;
   for(const id of ['fontDown','readerDown'])$(id).disabled=m.fontSize<=15;
   $('prepare').checked=m.prepare;
-  if(!$('bookList').childElementCount){
-    m.books.forEach(b=>{
-      const row=el('div','bookItem'),d=el('div');
-      d.append(el('strong','',b.subject),el('p','',b.author),el('small','',b.series));
-      row.append(subjectIcon(b.subject),d);$('bookList').append(row);
-    });
-  }
+  shelf.sync(m);
   if(activeReader&&$('reader').open) {
     const row=work.notes.find(n=>n.id===activeReader);
     if(!row)$('reader').close();else $('readerDone').textContent=row.done?'Снять отметку':'Готово';
@@ -85,7 +79,7 @@ function calendar(){
 }
 function subjectIcon(subject){
   const label=localName(subject);
-  const [name,theme]=/математи|алгебр/i.test(label)?['calc','blue']:/русск/i.test(label)?['ru','coral']:/географ/i.test(label)?['globe','green']:/хими|научн/i.test(label)?['lab','violet']:/геометр/i.test(label)?['geometry','blue']:/английск|иностран/i.test(label)?['language','honey']:/информ/i.test(label)?['screen','aqua']:/биолог/i.test(label)?['leaf','green']:/литератур/i.test(label)?['feather','violet']:['document','violet'];
+  const [name,theme]=/математи|алгебр/i.test(label)?['calc','blue']:/русск/i.test(label)?['ru','coral']:/географ/i.test(label)?['globe','green']:/хими|научн/i.test(label)?['lab','violet']:/геометр/i.test(label)?['geometry','blue']:/английск|иностран/i.test(label)?['language','honey']:/информ/i.test(label)?['screen','aqua']:/истори/i.test(label)?['historyPic','honey']:/биолог/i.test(label)?['leaf','green']:/литератур/i.test(label)?['feather','violet']:['document','violet'];
   const glyph=el('span','subjectIcon '+theme);glyph.setAttribute('aria-hidden','true');glyph.append(icon(name));return glyph;
 }
 function showState(){
@@ -154,7 +148,7 @@ function dashboard(){
     for(const row of written)$('written').append(writtenRow(row,old));
     for(const row of digital)$('items').append(digitalRow(row,old));
   }
-  $('note').textContent=state.retry?'Запросы к OpenCode на паузе до '+state.retry+' мск.':'Видео не входят в список.';
+  $('note').textContent=state.retry?'Запросы к ИИ на паузе до '+state.retry+' мск.':'Видео не входят в список.';
   $('canvas').scrollTop=scroll;
   if(focusKey)document.querySelector('[data-focus="'+CSS.escape(focusKey)+'"]')?.focus({preventScroll:true});
 }
@@ -214,6 +208,7 @@ function solution(n){
   const area=el('div','solution');
   const prompt=el('div','assignment',n.task);
   if(n.task!==n.summary)area.append(prompt);
+  if(n.changedBook)area.append(el('p','caution','Запись сделана по прежнему учебнику. Проверьте условие перед тем, как переписывать.'));
   if(n.reason)area.append(el('p','caution',n.reason));
   if(n.state==='loading')area.append(el('p','muted',state.waitText));
   if(n.state==='waiting'&&state.retry)area.append(el('p','muted','Повтор после '+state.retry+' мск.'));
@@ -251,6 +246,7 @@ function solution(n){
     area.append(div);
   }
   const ops=el('div','entryTools');
+  if(n.search&&(!n.answer||n.changedBook))ops.append(uiButton('Найти в Яндексе','plain',()=>confirmAction('Открыть поиск в Яндексе?',n.search,'Найти',()=>send('findBook',{id:n.id})),'magnify'));
   if(n.hasDiary)ops.append(uiButton('В МЭШ','plain',()=>send('diaryNote',{id:n.id}),'open'));
   if(!n.answer||n.state==='own'){
     const task=[n.subject,n.task,n.condition,n.supplement].filter(Boolean).join('\n\n');
@@ -265,8 +261,8 @@ function solution(n){
     const source=uiButton(n.answer?'Уточнить условие':n.state==='needs'?'Добавить условие':'Текст или фото',n.state==='needs'?'primary':'plain',()=>openSource(n),'photo');
     source.disabled=!!state.working||!!state.scanning;
     ops.append(source);
-    if(!n.answer){
-      const ask=btn(n.state==='needs'?'Повторить поиск':state.retry?'В очередь':'Подготовить',n.state==='needs'?'plain':'primary',()=>send('write',{id:n.id}));
+    if(!n.answer||n.changedBook){
+      const ask=btn(n.changedBook?'По новой книге':n.state==='needs'?'Повторить поиск':state.retry?'В очередь':'Подготовить',n.state==='needs'?'plain':'primary',()=>n.changedBook?confirmAction('Обновить запись?','Когда решение по новому учебнику будет готово, оно заменит старое.','Обновить',()=>send('write',{id:n.id})):send('write',{id:n.id}));
       ask.disabled=!!state.working||!!state.scanning;ops.append(ask);
     }
   }
@@ -299,7 +295,7 @@ function openSource(n){
 function editOwn(n){
   $('ownText').value=n.state==='own'?n.answer:'';
   $('saveText').disabled=!$('ownText').value.trim();
-  $('ownInfo').textContent='Текст останется на этом устройстве.'+(n.state==='waiting'?' После сохранения запрос исчезнет из очереди OpenCode.':'');
+  $('ownInfo').textContent='Текст останется на этом устройстве.'+(n.state==='waiting'?' После сохранения запрос исчезнет из очереди.':'');
   $('saveText').onclick=()=>{
     if(state.working||state.scanning){toast('Дождитесь окончания проверки.');return}
     send('saveWriting',{id:n.id,text:$('ownText').value});$('writingModal').close();
@@ -308,7 +304,7 @@ function editOwn(n){
 }
 $('ownText').oninput=()=>{$('saveText').disabled=!$('ownText').value.trim()};
 function needsConnection(){
-  return !state.ai||state.ai.provider==='disabled'||state.ai.provider==='key'&&!state.ai.hasKey;
+  return !state.ai||state.ai.provider==='disabled'||state.ai.provider==='key'&&!state.ai.hasKey||state.ai.provider==='zai'&&!state.ai.hasZaiKey;
 }
 function updateSource(){
   $('submitSource').disabled=!(noteImage||$('sourceBody').value.trim())||state.working||state.scanning;
@@ -351,6 +347,7 @@ window.addEventListener('keydown',e=>{
   if(document.querySelector('dialog[open]')||state.split||page!=='agenda'||e.target.matches('input,textarea,select'))return;
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();setDay(jump(chosen,e.key==='ArrowRight'?1:-1))}
 });
+shelf.install();
 studio.install();
 transfer.install();
 api?.addEventListener('message',receive);

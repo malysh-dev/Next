@@ -32,9 +32,31 @@ namespace Cdz {
     void SendNotes(){
       var result=data.notes.Select(x=>new {
         x.id,x.due,x.subject,x.task,x.summary,x.done,x.stale,x.manual,x.answer,x.extra,x.why,x.source,
-        x.condition,x.state,x.reason,x.links,x.book,x.model,x.mark,x.supplement,hasPhoto=x.picture.Length>0,hasDiagram=!String.IsNullOrEmpty(x.diagram),hasDiary=Data.Link.IsMatch(x.url)
+        x.condition,x.state,x.reason,x.links,x.book,x.model,x.mark,x.supplement,changedBook=x.bookOrigin!=""&&x.bookOrigin!=x.book,search=data.shelf.Query(x),hasPhoto=x.picture.Length>0,hasDiagram=!String.IsNullOrEmpty(x.diagram),hasDiary=Data.Link.IsMatch(x.url)
       });
-      ui.CoreWebView2.PostWebMessageAsJson(Data.Pack(new {type="work",notes=result.ToList(),data.days,books=Books.All,data.theme,data.fontSize,data.prepare,today=dayKey,moscowHour=MoscowHour,activeNote}));
+      ui.CoreWebView2.PostWebMessageAsJson(Data.Pack(new {type="work",notes=result.ToList(),data.days,books=Books.All,data.shelf,data.theme,data.fontSize,data.prepare,today=dayKey,moscowHour=MoscowHour,activeNote}));
+    }
+    void SelectBooks(Bookshelf selection){
+      var shelf=Bookshelf.Validate(selection);
+      if(shelf==null||working){Post(new {type="shelfResult",problem=working?"Дождитесь конца разбора.":"Проверьте класс, предметы и авторов."});return;}
+      var previous=data.shelf;
+      var before=Data.Pack(data.notes);
+      try{
+        data.shelf=shelf;
+        foreach(var n in data.notes)shelf.Bind(n);
+        Data.Save(data);
+      }catch{
+        data.shelf=previous;
+        data.notes=Data.Read<List<Note>>(before);
+        Post(new {type="shelfResult",problem="Не удалось сохранить учебники. Проверьте место на диске."});return;
+      }
+      Send();Post(new {type="shelfResult",problem=""});
+    }
+    void FindBook(Note n){
+      var query=data.shelf.Query(n);
+      if(query=="")return;
+      string url="https://yandex.ru/search/?text="+Uri.EscapeDataString(query);
+      Process.Start(new ProcessStartInfo(url){UseShellExecute=true});
     }
     void AddNote(MessageIn m){
       if(working||scanning)return;
@@ -45,7 +67,7 @@ namespace Cdz {
       }
       string key=Data.Key("manual|"+name+"|"+m.date+"|"+task);
       if(Find(key)!=null){Toast("Такое задание уже есть.");return;}
-      var n=new Note{id=key,subject=name,task=task,summary=Notes.Caption(task),manual=true,due=m.date,book=Books.Identify(name)};
+      var n=new Note{id=key,subject=name,task=task,summary=Notes.Caption(task),manual=true,due=m.date,book=data.shelf.Code(name,task)};
       data.notes.Add(n);Save();Send();
       ui.CoreWebView2.PostWebMessageAsJson(Data.Pack(new {type="added",id=n.id,date=n.due}));
     }
@@ -56,7 +78,7 @@ namespace Cdz {
     }
     async Task ManualNote(MessageIn m){
       var n=Find(m.id);
-      if(n==null||scanning||working||!RequireAI())return;
+      if(n==null||scanning||working||!data.shelf.configured||!RequireAI())return;
       if(m.value){
         string extra=(m.text??"").Trim();
         string image=m.image??"";
@@ -76,19 +98,19 @@ namespace Cdz {
       Save();Send();Toast("Запись сохранена на компьютере.");
     }
     async Task NextNote(){
-      if(working||scanning||closed||!ready||!HasAI)return;
+      if(working||scanning||closed||!ready||!HasAI||!data.shelf.configured)return;
       var n=data.notes.Where(x=>!x.done&&String.CompareOrdinal(x.due,dayKey)>=0&&
-        ((data.prepare&&connected&&!x.stale&&x.state=="new"&&!x.manual)||(x.queued&&DateTime.UtcNow>=data.cooldown&&(x.requested||data.prepare&&connected&&!x.stale))))
+        ((data.prepare&&connected&&!x.stale&&x.state=="new"&&!x.manual)||(x.queued&&DateTime.UtcNow>=NextAI&&(x.requested||data.prepare&&connected&&!x.stale))))
         .OrderBy(x=>x.due==dayKey&&MoscowHour>=9?1:0).ThenBy(x=>x.due).ThenBy(x=>x.subject).FirstOrDefault();
       if(n!=null)await Prepare(n);
     }
     static string ExplainError(string id){
       switch(id){
-        case "limit":return "Бесплатный лимит OpenCode исчерпан. Программа повторит запрос позже.";
+        case "limit":return "Бесплатный лимит исчерпан. Программа повторит запрос позже.";
         case "unavailable":case "timeout":return "Модель не ответила. Запрос сохранён для повтора.";
         case "price":return "Бесплатный тариф модели не подтвердился. Запрос не отправлен.";
-        case "auth":return "Проверьте ключ и доступ к моделям в настройках OpenCode.";
-        case "invalid":return "Не удалось прочитать ответ OpenCode. Проверьте условие и повторите.";
+        case "auth":return "Проверьте ключ и доступ к модели в настройках ИИ.";
+        case "invalid":return "Не удалось прочитать ответ. Проверьте условие и повторите.";
         case "missing":return "Файл OpenCode не найден. Проверьте папку приложения.";
         default:return "Не хватает данных для ответа. Добавьте точное условие или фото.";
       }
@@ -98,6 +120,7 @@ namespace Cdz {
     }
     async Task Prepare(Note n){
       if(working||scanning||closed||!HasAI)return;
+      data.shelf.Bind(n);
       working=true;activeNote=n.id;job=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
       var cancel=job.Token;
       string earlier=n.state;string previousIssue=n.reason;
@@ -136,39 +159,44 @@ namespace Cdz {
         cancel.ThrowIfCancellationRequested();
         string statement=n.subject+"\n"+n.task+(context!=""?"\nУсловие и материалы\n"+context:"");
         string img=added?n.picture:diagram;
-        var first=new Question{mode="written",body=statement,image=img};
+        var first=new Question{grade=data.shelf.grade,mode="written",body=statement,image=img};
         Models.Validate(first);
         if(!added&&String.IsNullOrEmpty(n.answer)){
           n.condition=passage==null?context:"";n.diagram=diagram;n.source=source;n.links=sources;
         }
-        if(data.cooldown>DateTime.UtcNow){
+        if(NextAI>DateTime.UtcNow){
           SetIssue(n,"Запрос сохранён до следующей бесплатной попытки.","waiting");return;
         }
         Answer draft=null,issue=null; bool checkedTwice=false;
-        foreach(string model in Models.Selected(data.mode)) {
-          waitText=model==Models.Mimo?"MiMo готовит запись":draft==null?"Hy4 готовит запись":"Hy4 проверяет решение";Send();
-          var q=new Question{mode="written",body=statement,image=img,quoteSelection=passage!=null};
+        var plan=new Queue<string>(PickModels(first));
+        while(plan.Count>0) {
+          string model=plan.Dequeue();
+          waitText=Models.ModelName(model)+(draft==null?" готовит запись":" проверяет решение");CountAttempt(model);Send();
+          var q=new Question{grade=data.shelf.grade,mode="written",body=statement,image=img,quoteSelection=passage!=null};
           if(draft!=null&&statement.Length+draft.answer.Length<17900)q.body+="\nЧерновик для проверки\n"+draft.answer;
           var result=await Task.Run(()=>askWritten(model,q,cancel),cancel);
           cancel.ThrowIfCancellationRequested();
           if(passage!=null&&result.error==null&&passage.Verbatim(result.answer)=="")result.error="unclear";
           if(result.error!=null){
-            if(issue==null||result.error=="limit"||result.error=="auth")issue=result;
-            if(result.error=="limit"||result.error=="auth")break;
+            if(issue==null||Retryable(result.error)||Models.ZaiModel(model)||result.error=="auth")issue=result;
+            if(result.error=="auth")break;
+            if(Retryable(result.error)){
+              PauseService(Models.ZaiModel(model),result.error);
+              plan.Clear();
+              if(draft==null&&CanFallBack(model,result.error))plan.Enqueue(Models.ZaiFor(first));
+            }
             continue;
           }
           checkedTwice=draft!=null&&q.body!=statement;
           draft=result;
         }
-        if(issue!=null&&issue.error=="limit")data.cooldown=DateTime.UtcNow.AddHours(6);
         if(draft==null){
           string error=issue==null?"unclear":issue.error;
-          bool repeat=error=="limit"||error=="unavailable"||error=="timeout";
-          if(repeat&&data.cooldown<DateTime.UtcNow)data.cooldown=DateTime.UtcNow.AddHours(1);
+          bool repeat=Retryable(error);
           SetIssue(n,ExplainError(error),repeat?"waiting":"needs");return;
         }
         n.condition=passage==null?context:"";n.diagram=diagram;n.source=source;n.links=sources;n.answer=passage==null?draft.answer:passage.Verbatim(draft.answer);n.why=draft.why;n.extra="";n.mark="";
-        n.reason="";n.model=checkedTwice?"MiMo и Hy4":(draft.model==Models.Mimo?"MiMo":"Hy4");
+        n.reason="";n.bookOrigin="";n.model=checkedTwice?"MiMo и Hy4":Models.ModelName(draft.model);
         n.queued=false;n.state="draft";n.supplement="";n.picture="";n.maySend=false;
         Notify("Готова запись в тетрадь по предмету «"+n.subject+"».",true);
       }catch(OperationCanceledException){

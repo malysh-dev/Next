@@ -117,6 +117,7 @@ namespace Cdz {
       Expect(!Encoding.UTF8.GetString(File.ReadAllBytes(Data.State)).Contains("Информатика"),"protected cache");
       Expect(!Allowed("https://school.mos.ru.bad.test")&&!Allowed("https://user@mos.ru/")&&!Allowed("javascript:alert(1)"),"untrusted destination");
       ShowInTaskbar=false;Opacity=.01;Show();Arrange();Send();
+      await CheckShelf();
       await SavePreview("agenda");
       await CheckStudio();
       var info=await ui.CoreWebView2.ExecuteScriptAsync("({title:document.title,items:document.querySelectorAll('.task').length,status:document.querySelector('#notice')?.innerText,width:document.documentElement.scrollWidth})");
@@ -259,6 +260,16 @@ namespace Cdz {
       }
       data.cooldown=DateTime.MinValue;Send();await Task.Delay(150);
       Expect(data.drafts.Count==2&&Models.Display(data.drafts[0])=="Вариант 2 — 4","matching answers preview");
+      var oldCalls=askGroup;int sentAgain=0;
+      askGroup=(model,qs,token)=>{sentAgain+=qs.Count;return qs.Select(v=>new Answer{model=model,answer="4",why="OK"}).ToList();};
+      collected=data.drafts.Select(d=>d.question).ToList();
+      await SubmitBatch(new[]{1,2});
+      Expect(sentAgain==0&&data.drafts.Count==2&&data.drafts.All(d=>!d.pending&&Models.Consensus(d)!=""),"reuse the exact set with no network calls");
+      collected=data.drafts.Select(d=>d.question).ToList();
+      data.drafts[1].answers.Clear();
+      await SubmitBatch(new[]{1,2});await Task.Delay(150);
+      Expect(sentAgain==2&&data.drafts.Select(d=>d.group).Distinct().Count()==1&&data.drafts.All(d=>!d.pending&&Models.Consensus(d)!=""),"only new questions go to both models, completed answers stay visible");
+      askGroup=oldCalls;
       await Js("$('batchSummary').querySelector('.outline').click()");
       Expect(await Js("$('fillModal').open && $('agreedQuestions').children.length===2")=="true","explicit confirmation required for batch fill");
       await SavePreview("fill-list");await Js("$('fillModal').close()");

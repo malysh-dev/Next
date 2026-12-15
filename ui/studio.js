@@ -13,11 +13,11 @@ const studio=(()=>{
   const accents={
     auto:['По теме','',''],blue:['Небо','#9bd7ff','#155ab2'],jade:['Мята','#83edc6','#09674d'],
     iris:['Ирис','#ccbbff','#6845a9'],rose:['Роза','#ffb3cf','#a42e60'],
-    orange:['Мандарин','#ffbd88','#a4480e'],gold:['Песок','#ffdb76','#865c00'],mono:['Монохром','#f5f6fb','#21242e']
+    orange:['Мандарин','#ffbd88','#a4480e'],gold:['Песок','#ffdb76','#865c00'],mono:['Монохром','#ffffff','#21242e']
   };
-  const backgrounds={default:'По теме',plain:'Без фона',wave:'Волна',hills:'Горизонт',prism:'Перелив',personal:'Свой файл'};
+  const backgrounds={default:'По теме',plain:'Без фона',wave:'Волна',hills:'Горизонт',prism:'Перелив',rain:'Дождь',personal:'Свой файл'};
   const modules={clock:'Часы',done:'Прогресс',timer:'Таймер фокуса',memo:'Заметка на день'};
-  const defaults={scheme:'dark',dark:'glass',light:'paper',accent:'auto',frost:true,alpha:35,blur:18,
+  const defaults={scheme:'dark',dark:'glass',light:'paper',accent:'auto',frost:true,material:'liquid',alpha:60,blur:10,bend:70,shine:65,
     wall:'default',tint:55,soft:0,panX:50,panY:50,play:true,yt:'',face:'onest',density:'normal',colors:true,
     widgets:[],duration:25,collapsed:false};
   const get=(k,fallback)=>{try{return JSON.parse(localStorage.getItem('cdz.'+k))??fallback}catch{return fallback}};
@@ -36,15 +36,69 @@ const studio=(()=>{
       return validID(id)?id:'';
     }catch{return ''}
   }
+  function wallpaperURL(text){
+    try{
+      const u=new URL(String(text).trim()),host=u.hostname.toLowerCase();
+      if(u.protocol!=='https:'||u.port||u.username||u.password||u.hash||u.href.length>1600||!/^[a-z0-9.-]+\.[a-z]{2,24}$/.test(host))return '';
+      if(/(?:^|\.)(?:localhost|local|lan|internal|onion|mos\.ru|mosreg\.ru|youtube\.com|youtube-nocookie\.com|youtu\.be|googlevideo\.com|ytimg\.com|malysh\.cdz)$/.test(host))return '';
+      return /\.(?:mp4|webm)$/i.test(u.pathname)?u.href:'';
+    }catch{return ''}
+  }
+  let importing=null;
+  async function importWall(){
+    const hint=$('wallLinkHint'),button=$('applyWallLink'),box=$('wallLink');
+    if(importing){importing.abort();return}
+    const url=wallpaperURL(box.value);
+    if(!url){
+      hint.textContent=parseVideo(box.value)?'YouTube поддерживает отдельный плеер. Для фона выберите «Дождь» или приложите свой файл.':'Нужна прямая HTTPS-ссылка на файл .mp4 или .webm.';
+      return;
+    }
+    const task=importing=new AbortController(),limit=200*1048576;
+    const timeout=setTimeout(()=>task.abort(),120000);
+    hint.textContent='Подключаемся к сайту…';button.textContent='Отменить';box.disabled=true;
+    $('uploadWall').disabled=true;$('unloadWall').disabled=true;
+    try{
+      const response=await fetch(url,{signal:task.signal,mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'});
+      const mime=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
+      const size=Number(response.headers.get('content-length'));
+      if(size>limit)throw Error('size');
+      if(!response.ok||!response.body||!['video/mp4','video/webm'].includes(mime))throw Error('format');
+      const reader=response.body.getReader(),chunks=[];
+      let sum=0,progress=-1;
+      for(;;){
+        const {value,done}=await reader.read();
+        if(done)break;
+        sum+=value.byteLength;
+        if(sum>limit){await reader.cancel();throw Error('size')}
+        chunks.push(value);
+        if(Math.floor(sum/1048576)!==progress){
+          progress=Math.floor(sum/1048576);
+          hint.textContent='Загружено '+progress+' МБ'+(size?' из '+Math.ceil(size/1048576):'')+'.';
+        }
+      }
+      if(task.signal.aborted)throw Error('stop');
+      const file=new Blob(chunks,{type:mime});
+      button.disabled=true;
+      await setMedia(file,true);
+      box.value='';hint.textContent='Видео установлено. Теперь оно работает без интернета.';
+    }catch(e){
+      hint.textContent=e.message==='size'?'Выберите видео меньше 200 МБ.':task.signal.aborted?'Загрузка остановлена.':
+        'Не удалось прочитать видео. Проверьте ссылку и доступ с других сайтов или выберите файл с устройства.';
+    }finally{
+      clearTimeout(timeout);task.abort();importing=null;
+      button.textContent='На фон';box.disabled=false;button.disabled=false;
+      $('uploadWall').disabled=false;$('unloadWall').disabled=false;
+    }
+  }
   const inList=(v,list)=>list.includes(v);
   function verified(raw){
     const x={...defaults};
     if(!raw||typeof raw!=='object')return x;
     for(const k of ['frost','play','colors','collapsed'])if(typeof raw[k]==='boolean')x[k]=raw[k];
-    for(const [k,list] of Object.entries({dark:Object.keys(palettes).slice(0,5),light:lights,scheme:['dark','light','system'],accent:Object.keys(accents),wall:Object.keys(backgrounds),duration:[15,25,45],density:['normal','short','airy'],face:['onest','mono','serif']})){
+    for(const [k,list] of Object.entries({material:['regular','liquid'],dark:Object.keys(palettes).slice(0,5),light:lights,scheme:['dark','light','system'],accent:Object.keys(accents),wall:Object.keys(backgrounds),duration:[15,25,45],density:['normal','short','airy'],face:['onest','mono','serif']})){
       if(inList(raw[k],list))x[k]=raw[k];
     }
-    for(const [k,min,max] of [['alpha',10,65],['blur',2,36],['tint',20,90],['soft',0,24],['panX',0,100],['panY',0,100]]){
+    for(const [k,min,max] of [['alpha',10,85],['blur',0,36],['bend',0,100],['shine',0,100],['tint',20,90],['soft',0,24],['panX',0,100],['panY',0,100]]){
       if(Number.isFinite(raw[k]))x[k]=Math.min(max,Math.max(min,Math.round(raw[k])));
     }
     if(Array.isArray(raw.widgets))x.widgets=Object.keys(modules).filter(k=>raw.widgets.includes(k));
@@ -61,6 +115,7 @@ const studio=(()=>{
     $all('[data-'+key+']').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[key]===tab)));
     $all(forVisual?'.visualPage':'.prefPage').forEach(s=>s.hidden=s.id!==tab+(forVisual?'Page':'Section'));
     const box=document.querySelector(forVisual?'#themes .studioContent':'#settingsModal .studioContent');
+    if(forVisual&&tab==='wall')$('wall-rain').firstChild.style.backgroundImage='url('+rain.thumbnail()+')';
     box.scrollTop=0;
   }
   function openSettings(section='base'){
@@ -72,11 +127,11 @@ const studio=(()=>{
       const id=b.dataset.themeChoice,selected=id===palette();
       b.hidden=lights.includes(id)!==(effective()==='light');b.setAttribute('aria-pressed',String(selected));
     }
-    for(const [key,val] of [['scheme',pref.scheme],['accent',pref.accent],['wall',pref.wall],['face',pref.face],['density',pref.density],['duration',String(pref.duration)]]){
+    for(const [key,val] of [['material',pref.material],['scheme',pref.scheme],['accent',pref.accent],['wall',pref.wall],['face',pref.face],['density',pref.density],['duration',String(pref.duration)]]){
       for(const b of $all('button[data-'+key+']'))b.setAttribute('aria-pressed',String(b.dataset[key]===val));
     }
     for(const [key,flag] of [['frostToggle',pref.frost],['playWall',pref.play],['subjectColor',pref.colors]])$(key).checked=flag;
-    for(const key of ['alpha','blur','tint','soft','panX','panY']){
+    for(const key of ['alpha','blur','bend','shine','tint','soft','panX','panY']){
       $(key+'Range').value=pref[key];
       $(key+'Label').textContent=pref[key]+(['blur','soft'].includes(key)?' px':'%');
     }
@@ -84,7 +139,7 @@ const studio=(()=>{
     show('focusSettings',pref.widgets.includes('timer'));
     $('veilName').textContent=effective()==='light'?'Осветление':'Затемнение';
     show('wallSliders',pref.wall!=='plain'&&(pref.wall!=='default'||!['ink','dark','paper'].includes(palette())));
-    show('frostSliders',pref.frost);show('positionBox',pref.wall==='personal');show('videoControl',localType==='video');
+    show('frostOptions',pref.frost);show('frostSliders',pref.frost);show('bendField',pref.material==='liquid');show('shineField',pref.material==='liquid');show('positionBox',pref.wall==='personal');show('videoControl',pref.wall==='rain'||pref.wall==='personal'&&localType==='video');
     show('unloadWall',!!wallNode);show('wall-personal',!!wallNode);
     $('collapse').setAttribute('aria-expanded',String(!pref.collapsed));
     $('collapse').title=pref.collapsed?'Развернуть панель':'Свернуть панель';
@@ -97,8 +152,10 @@ const studio=(()=>{
   function paint(save=true,notify=true){
     const chosenTone=palette(),dark=effective()==='dark';
     root.dataset.theme=chosenTone;root.dataset.mode=effective();
+    root.dataset.material=pref.material;
     root.dataset.glass=pref.frost?'on':'off';root.dataset.face=pref.face;
     root.dataset.density=pref.density;root.classList.toggle('monoIcons',!pref.colors);
+    root.classList.toggle('monoAccent',pref.accent==='mono');
     root.classList.toggle('collapsed',pref.collapsed);root.classList.toggle('android',android);
     const natural=pref.wall==='default';
     const wall=natural?({glass:'wave',forest:'wave',plum:'prism',mint:'hills',ice:'wave',lilac:'prism',dune:'hills'}[chosenTone]||'plain'):pref.wall;
@@ -107,7 +164,7 @@ const studio=(()=>{
     root.style.setProperty('--blur',pref.blur+'px');
     root.style.setProperty('--soft',pref.soft+'px');
     root.style.setProperty('--pan',pref.panX+'% '+pref.panY+'%');
-    const veil=natural&&['glass','forest'].includes(chosenTone)?Math.max(0,pref.tint-55):Math.max(dark?38:55,pref.tint);
+    const veil=wall==='rain'?(dark?Math.max(.18,pref.tint/100-.09)*100:Math.max(58,pref.tint)):natural&&['glass','forest'].includes(chosenTone)?Math.max(0,pref.tint-55):Math.max(dark?38:55,pref.tint);
     root.style.setProperty('--veil',String(veil/100));
     const accent=accents[pref.accent][dark?1:2];
     for(const [key,val] of Object.entries({accent,focus:accent,onAccent:accent?(dark?'#101722':'#fff'):'',selected:accent?accent+(dark?'29':'1c'):''})){
@@ -115,7 +172,7 @@ const studio=(()=>{
     }
     if(save)put('look',pref);
     if(live&&notify&&showingScheme!==chosenTone){showingScheme=chosenTone;send('theme',{text:chosenTone})}
-    decorate();playMedia();
+    decorate();playMedia();liquid.refresh(pref);
     if(live)widgets();
   }
   function set(k,val){pref[k]=val;paint()}
@@ -168,7 +225,7 @@ const studio=(()=>{
       wallNode=node;mediaURL=url;localType=video?'video':'image';
       $('wallMedia').replaceChildren(node);
       $('wallInfo').textContent=video?'Своё видео · без звука':'Своё изображение · хранится на устройстве';
-      if(save){pref.wall='personal';pref.tint=60;pref.soft=0;pref.panX=pref.panY=50;pref.play=true}
+      if(save){closeVideoIfActive();pref.wall='personal';pref.tint=50;pref.soft=0;pref.panX=pref.panY=50;pref.play=true}
       paint(save);
     }catch(e){URL.revokeObjectURL(url);throw e}
   }
@@ -178,6 +235,8 @@ const studio=(()=>{
     wallNode=null;mediaURL='';localType='';$('wallMedia').replaceChildren();$('wallInfo').textContent=fileHint;
   }
   function playMedia(){
+    const visible=!document.hidden&&!state.split&&!document.body.classList.contains('sleeping');
+    rain.display(pref.wall==='rain',pref.play&&visible);
     if(!wallNode?.play)return;
     if(pref.wall!=='personal'||!pref.play||document.hidden||state.split||document.body.classList.contains('sleeping'))wallNode.pause();
     else if(wallNode.paused)wallNode.play().catch(()=>{$('wallInfo').textContent='Нажмите переключатель воспроизведения, чтобы запустить видео.'});
@@ -194,6 +253,15 @@ const studio=(()=>{
     frame.allowFullscreen=true;
     frame.src='https://www.youtube-nocookie.com/embed/'+pref.yt+'?playsinline=1&controls=1&rel=0';
     $('youtubeSlot').append(frame);
+  }
+  function closeVideoIfActive(){
+    if(!pref.yt)return;
+    $('youtubeSlot').replaceChildren();pref.yt='';videoGate();
+  }
+  function selectWall(id){
+    if(id==='rain'||id==='personal')closeVideoIfActive();
+    if(id==='rain'&&pref.wall!=='rain'){pref.play=rain.autoplay();pref.tint=35;pref.soft=0}
+    set('wall',id);
   }
   function closeVideo(){
     $('ytLink').value='';$('youtubeSlot').replaceChildren();set('yt','');videoGate();
@@ -248,30 +316,42 @@ const studio=(()=>{
     if(live&&palette()!==showingScheme){showingScheme=palette();send('theme',{text:showingScheme})}
     $('meshState').textContent=m.connected?'Подключён · открыть дневник':m.scanning?'Проверяем дневник':'Открыть страницу входа';
     const cfg=m.ai||{provider:'disabled',mode:'both'};
-    const off=cfg.provider==='disabled',key=cfg.provider==='key',hasKey=!!cfg.hasKey;
+    const off=cfg.provider==='disabled',key=cfg.provider==='key',hasKey=!!cfg.hasKey,zai=cfg.provider==='zai',saved=!!cfg.hasZaiKey;
     $('aiProvider').value=cfg.provider;$('aiMode').value=cfg.mode;
     show('keyPanel',key);show('aiConfig',!off);show('forgetKey',hasKey);
-    $('aiKey').placeholder=hasKey?'Сохранён · введите новый для замены':'Вставьте ключ';
+    show('aiModeLabel',!zai);show('reserveRow',!zai);show('forgetZai',saved);
+    show('checkZai',!zai&&saved);show('checkAI',!zai||saved);show('autoOption',!off);
+    $('zaiTitle').textContent=zai?'Z.ai · GLM Flash':'Резерв · Z.ai';
+    $('zaiBackup').checked=!!cfg.backup;$('zaiBackup').disabled=!saved||!!m.working;
+    for(const [field,exists] of [['aiKey',hasKey],['zaiKey',saved]])$(field).placeholder=exists?'Сохранён · введите новый для замены':'Вставьте ключ';
     const tag=cfg.mode==='both'?'MiMo и Hy4':cfg.mode==='mimo'?'MiMo V2.6 Flash':'Hy4 Flash';
-    $('modeExplain').textContent=cfg.mode==='both'?'При совпадении обоих ответов доступна подстановка в пустое поле.':'Ответ одной модели можно прочитать и скопировать. Подстановка отключена.';
-    const status=off?'ИИ выключен':key&&!hasKey?'Добавьте ключ':m.retry?'Пауза до '+m.retry+' мск':cfg.status||'Настроено · '+tag;
+    const route=zai||cfg.usingZai?'Z.ai':tag+' через OpenCode'+(cfg.backup?' или при сбое в Z.ai':'');
+    const setup=off||key&&!hasKey||zai&&!saved,both=cfg.mode==='both'&&!zai&&!cfg.usingZai;
+    $('modeExplain').textContent=both?'Если обе модели дали одинаковый ответ, его можно подставить в пустое поле.':'Ответ одной модели можно прочитать и скопировать. Подстановка отключена.';
+    let status=off?'ИИ выключен':setup?'Добавьте ключ '+(zai?'Z.ai':'OpenCode'):m.retry?'Пауза до '+m.retry+' мск':cfg.usingZai&&!zai?'OpenCode на паузе · работает резерв Z.ai':zai?'Выбрано · Z.ai':'Выбрано · '+tag;
+    const lastTest=!setup&&!m.retry&&!!cfg.status&&!cfg.status.startsWith('Временный лимит')&&
+      (!cfg.usingZai||zai||cfg.status.includes('Z.ai'));
+    if(lastTest)status=cfg.status;
     $('aiState').textContent=status;$('aiShort').textContent=status;
-    $('aiLamp').className=off?'':m.retry||cfg.error||key&&!hasKey?'warnLight':'connectedLight';
-    $('checkAI').disabled=!!m.working||!!m.scanning||off||key&&!hasKey||!!m.retry;
-    $('checkAI').textContent=m.working&&m.waitText?.includes('Подключение')?'Проверяем…':'Проверить подключение';
-    const setup=off||key&&!hasKey;
+    $('aiLamp').className=off?'':m.retry||lastTest&&cfg.error||setup?'warnLight':lastTest&&cfg.status.includes('верно')?'connectedLight':'';
+    $('checkAI').disabled=!!m.working||!!m.scanning||setup||!!(zai?cfg.zaiRetry:cfg.ocRetry);
+    $('checkZai').disabled=!!m.working||!!m.scanning||!saved||!!cfg.zaiRetry;
+    $('checkAI').textContent=m.working&&m.waitText?.includes('Подключение')?'Проверяем…':zai?'Проверить Z.ai':'Проверить OpenCode';
     $('prepare').disabled=setup;
-    $('aiGuide').textContent=(key?'Подходит только ключ OpenCode. Доступ к бесплатным моделям через API зависит от аккаунта. Подключать платные модели не нужно. ':'Функция работает с бесплатными моделями. ')+
-      'Проверка отправит по одному примеру без данных дневника. У сервиса есть дневной лимит.';
-    for(const id of ['aiProvider','aiMode','saveKey','forgetKey'])$(id).disabled=!!m.working;
+    $('aiGuide').textContent='Проверка отправит по одному примеру без данных дневника. Две модели означают две попытки. Вопросы, собранные в один список, отправляются вместе.';
+    for(const id of ['aiProvider','aiMode','saveKey','forgetKey','saveZai','forgetZai'])$(id).disabled=!!m.working;
+    for(const id of ['oc','zai']){
+      $(id+'Attempts').textContent=String(cfg[id+'Attempts']||0);
+      $(id+'Pause').textContent=cfg[id+'Retry']?'Пауза до '+cfg[id+'Retry']+' мск':'';
+    }
     for(const id of switches)$(id).checked=!!m.alerts?.[id];
     for(const id of times)if(document.activeElement!==$(id))$(id).value=m.alerts?.[id]||({remindAt:'16:00',quietFrom:'22:00',quietTo:'08:00'}[id]);
     show('remindWhen',!!m.alerts?.reminder);show('quietBox',!!m.alerts?.quiet);
     const safety='Уберите имена, ссылки и личные данные.';
-    $('privacy').textContent=setup?'Для разбора подключите ИИ в настройках. Текст и снимок остаются на устройстве до запроса.':'В '+tag+' через OpenCode уйдут текст, варианты и приложенный снимок. '+safety;
-    $('batchPrivacy').textContent='Проверьте текст и снимите отметки с лишнего. '+(setup?'Сначала подключите ИИ в настройках.':'В '+tag+' уйдут только выбранные условия и варианты ответа.');
-    if($('batchModal').open)$('sendBatch').textContent=setup?'Подключить ИИ':m.retry?'Поставить в очередь':cfg.mode==='both'?'Решить и сверить':'Решить';
-    $('sourcePrivacy').textContent=setup?'Для разбора подключите ИИ. Пока открыто это окно, введённое условие и снимок сохранятся.':'В '+tag+' через OpenCode уйдут предмет, условие и добавленные материалы. '+safety;
+    $('privacy').textContent=setup?'Для разбора подключите ИИ в настройках. Текст и снимок остаются на устройстве до запроса.':'В '+route+' уйдут текст, варианты и приложенный снимок. '+safety;
+    $('batchPrivacy').textContent='Проверьте текст и снимите отметки с лишнего. '+(setup?'Сначала подключите ИИ в настройках.':'В '+route+' уйдут только выбранные условия и варианты ответа.');
+    if($('batchModal').open)$('sendBatch').textContent=setup?'Подключить ИИ':m.retry?'Поставить в очередь':both?'Решить и сверить':'Решить';
+    $('sourcePrivacy').textContent=setup?'Для разбора подключите ИИ. Пока открыто это окно, введённое условие и снимок сохранятся.':'В '+route+' уйдут предмет, условие и добавленные материалы. '+safety;
     updateSource();
     $('phoneSettings').setAttribute('aria-pressed',String($('settingsModal').open));
   }
@@ -286,6 +366,7 @@ const studio=(()=>{
     if(m.type==='openDate'&&/^\d{4}-\d\d-\d\d$/.test(m.date))setDay(m.date);
     if(m.type==='androidBack'){
       const d=document.activeElement?.closest('dialog[open]')||[...document.querySelectorAll('dialog[open]')].pop();
+      if(d===$('schoolSetup')){shelf.back();return}
       if(d){d.close();return}
       if(page!=='agenda'||wholeList){view('agenda');return}
       if(expanded.size){expanded.clear();redraw();return}
@@ -294,16 +375,26 @@ const studio=(()=>{
   }
   function install(){
     $('aiKey').onkeydown=e=>{if(e.key==='Enter')$('saveKey').click()};
-    $('settingsModal').addEventListener('close',()=>{$('aiKey').value='';$('phoneSettings').setAttribute('aria-pressed','false')});
+    $('settingsModal').addEventListener('close',()=>{$('aiKey').value=$('zaiKey').value='';$('phoneSettings').setAttribute('aria-pressed','false')});
     $('saveKey').onclick=()=>{
       const key=$('aiKey').value.trim();
       if(!/^[A-Za-z0-9._~-]{12,512}$/.test(key)){toast('Проверьте ключ OpenCode.');return}
       send('aiKey',{text:key});$('aiKey').value='';
     };
-    $('forgetKey').onclick=()=>confirmAction('Удалить ключ?','Подключение по ключу на этом устройстве будет отключено.','Удалить',()=>send('forgetKey'));
+    $('forgetKey').onclick=()=>confirmAction('Удалить ключ?','Подключение по ключу OpenCode на этом устройстве отключится.','Удалить',()=>send('forgetKey'));
+    $('zaiKey').onkeydown=e=>{if(e.key==='Enter')$('saveZai').click()};
+    $('saveZai').onclick=()=>{
+      const key=$('zaiKey').value.trim();
+      if(!/^[A-Za-z0-9._~-]{12,512}$/.test(key)){toast('Проверьте ключ Z.ai.');return}
+      send('zaiKey',{text:key});$('zaiKey').value='';
+    };
+    $('openZai').onclick=()=>send('openZai');
+    $('zaiBackup').onchange=e=>send('zaiBackup',{value:e.target.checked});
+    $('forgetZai').onclick=()=>confirmAction('Удалить ключ Z.ai?','Резерв и прямое подключение к Z.ai на этом устройстве отключатся.','Удалить',()=>send('forgetZai'));
+    $('checkZai').onclick=()=>send('checkZai');
     $('checkAI').onclick=()=>send('checkAI');
     $('aiMode').onchange=e=>send('aiMode',{text:e.target.value});
-    $('aiProvider').onchange=e=>{$('aiKey').value='';send('aiProvider',{text:e.target.value})};
+    $('aiProvider').onchange=e=>{$('aiKey').value=$('zaiKey').value='';send('aiProvider',{text:e.target.value})};
     $('connectDiary').onclick=()=>{$('settingsModal').close();send('open')};
     $('toStudio').onclick=()=>{$('settingsModal').close();$('themes').showModal()};
     $('toAI').onclick=()=>openSettings('ai');
@@ -344,7 +435,7 @@ const studio=(()=>{
       $('swatches').append(b);
     }
     for(const [id,title] of Object.entries(backgrounds)){
-      const b=btn('','wallButton',()=>set('wall',id));b.id='wall-'+id;b.dataset.wall=id;
+      const b=btn('','wallButton',()=>selectWall(id));b.id='wall-'+id;b.dataset.wall=id;
       const chip=el('span','wallPicture');chip.append(icon(id==='personal'?'photo':'check'));
       b.append(chip,el('span','',title));$('wallChoices').append(b);
     }
@@ -357,14 +448,17 @@ const studio=(()=>{
         paint();
       };
     }
-    for(const id of ['scheme','density','face','duration'])for(const b of $all('button[data-'+id+']')){
+    for(const id of ['scheme','density','face','duration','material'])for(const b of $all('button[data-'+id+']')){
       b.onclick=()=>{
         if(id==='duration'){pref.duration=Number(b.dataset.duration);clearTimer();paint()}
         else set(id,b.dataset[id]);
       };
     }
     for(const [id,key] of [['frostToggle','frost'],['subjectColor','colors'],['playWall','play']])$(id).onchange=e=>set(key,e.target.checked);
-    for(const id of ['alpha','blur','soft','tint','panX','panY'])$(id+'Range').oninput=e=>set(id,Number(e.target.value));
+    for(const id of ['alpha','blur','bend','shine','soft','tint','panX','panY'])$(id+'Range').oninput=e=>set(id,Number(e.target.value));
+    $('applyWallLink').onclick=importWall;
+    $('wallLink').onkeydown=e=>{if(e.key==='Enter')$('applyWallLink').click()};
+    $('themes').addEventListener('close',()=>{importing?.abort();$('wallLink').value=''});
     $('uploadWall').onclick=()=>$('wallFile').click();
     $('wallFile').onchange=async e=>{
       const file=e.target.files[0];e.target.value='';if(!file)return;
@@ -417,5 +511,5 @@ const studio=(()=>{
     setInterval(tick,1000);paint(false,false);
     persistMedia('get').then(b=>setMedia(b,false)).catch(()=>{if(pref.wall==='personal')toast('Выберите файл фона ещё раз.')});
   }
-  return {install,syncWork,syncState,widgets,receive,parseVideo,openSettings,setMedia};
+  return {install,syncWork,syncState,widgets,receive,parseVideo,wallpaperURL,openSettings,setMedia};
 })();

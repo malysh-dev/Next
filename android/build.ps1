@@ -39,7 +39,7 @@ try{
         $testValues=[IO.File]::ReadAllText("$stage\res\values\resources.xml").Replace('>ЦДЗ<','>ЦДЗ Тест<')
         Save-Utf8File "$stage\res\values\resources.xml" $testValues
     }
-    foreach($name in 'app.js','agenda.js','bridge.js','studio.js','transfer.js','style.css','studio.css','hills.svg','prism.svg','ribbon.png','mark.png','onest-cyrillic-wght-normal.woff2','onest-latin-wght-normal.woff2','Onest-LICENSE.txt'){
+    foreach($name in 'app.js','agenda.js','catalog.js','shelf.js','shelf.css','liquid.js','rain.js','liquid.css','bridge.js','studio.js','transfer.js','style.css','studio.css','hills.svg','prism.svg','ribbon.png','mark.png','onest-cyrillic-wght-normal.woff2','onest-latin-wght-normal.woff2','Onest-LICENSE.txt'){
         Copy-Item -LiteralPath "ui\$name" "$stage\assets"
     }
     # Keep assets flat. Some Windows versions of aapt2 encode nested filenames
@@ -47,7 +47,7 @@ try{
     foreach($name in 'diary','question','numbers'){Copy-Item -LiteralPath "scripts\$name.js" "$stage\assets\scan-$name.txt"}
     foreach($name in 'library.js','mobile.js'){Copy-Item -LiteralPath "$src\assets\$name" "$stage\assets"}
     $head=[IO.File]::ReadAllText("$root\ui\index.html")
-    $extra='<script src="library.js" defer></script><script src="mobile.js" defer></script>'
+    $extra='<script src="catalog.js" defer></script><script src="library.js" defer></script><script src="mobile.js" defer></script>'
     if($TestMode){
         Copy-Item -LiteralPath "$root\tests\mobile-demo.js" "$stage\assets"
         Invoke-BuildTool 'node' @("$root\tests\reader.cjs","$stage\assets\reader-sample.txt")

@@ -59,7 +59,7 @@ final class Vault {
         aes.updateAAD(key.getBytes(StandardCharsets.UTF_8));
         return new String(aes.doFinal(sealed,12,sealed.length-12),StandardCharsets.UTF_8);
     }
-    static synchronized void forget(Context c){path(c,"access").delete();}
+    static synchronized void forget(Context c,boolean zai){path(c,zai?"zai":"access").delete();}
     static JSONObject summary(Context c){
         try{return new JSONObject(read(c,"summary"));}catch(Exception e){return new JSONObject();}
     }

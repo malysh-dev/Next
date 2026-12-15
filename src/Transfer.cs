@@ -39,7 +39,7 @@ namespace Cdz {
         if(old!=null&&(old.answer.Length>0||old.queued||old.maySend||old.state=="loading"))continue;
         if(old==null){
           old=new Note{id=Data.Key("manual|"+item.subject+"|"+item.due+"|"+item.task),manual=true,
-            due=item.due,subject=item.subject,task=item.task,book=Books.Identify(item.subject),summary=Notes.Caption(item.task)};
+            due=item.due,subject=item.subject,task=item.task,book=data.shelf.Code(item.subject,item.task),summary=Notes.Caption(item.task)};
           data.notes.Add(old);
         }
         old.transferred=true;old.state="ready";old.source="С другого устройства";

@@ -42,6 +42,11 @@ class PhoneHost : Form {
     async Task Exercise(){
         await Js(Bridge);
         await Expect("state.ready&&events.includes('ready')&&!state.scanning","phone handshake");
+        await Expect("$('schoolSetup').open&&$('saveShelf').disabled&&$('catalogList').clientWidth>240","phone onboarding");
+        await Js("fromHost({type:'androidBack'});document.querySelector('[data-book$=\"-math\"]').click();$('saveShelf').click()");
+        await Expect("!$('schoolSetup').open&&saved.shelf.picks[0].code==='math'","phone saves textbook");
+        await Js("view('booksPage');$('editShelf').click();fromHost({type:'androidBack'});view('agenda')");
+        await Expect("!$('schoolSetup').open&&work.shelf.picks.length===1","back cancels edit");
         await Expect("window.cdzBridge&&$('phoneSettings').getBoundingClientRect().width>0&&!$('phoneHead').hidden","phone navigation");
         await Expect("!$('aiProvider').querySelector('[value=free]')&&state.ai.provider==='disabled'","no CLI or default key");
         if(demo){

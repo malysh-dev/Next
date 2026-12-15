@@ -1,0 +1,146 @@
+/* A detached sidebar in all themes, including when transparency is disabled. */
+.optics{position:fixed;inset:0 auto auto 0;pointer-events:none;overflow:hidden}
+#wallLink{margin:0;min-width:0;height:41px;font-size:.9rem}
+.wallImport{margin:12px 0}
+.wallImport summary{color:var(--accent);font-weight:550;font-size:.9rem;padding-block:6px}
+#wallLinkHint{display:block;color:var(--secondary)}
+#rainLayer{display:none;position:absolute;inset:0;filter:blur(var(--soft,0px))}
+[data-scene=rain] #rainLayer{display:block}
+#rainLayer canvas{width:100%;height:100%;display:block}
+#wall-rain .wallPicture{background:radial-gradient(circle at 68% 60%,#ffb96377,transparent 30%),linear-gradient(126deg,#1d2b37,#466981 54%,#14221b);background-size:cover}
+:root[data-scene=rain][data-liquid=on][data-mode=dark]{
+  --glass-base:color-mix(in srgb,#0b141f var(--bodyTint,40%),transparent);
+  --glass-rail:color-mix(in srgb,#081019 calc(var(--bodyTint,40%) + 8%),transparent);
+  --primary:#fafcff;--secondary:#e0e9f2;--faint:#d5e0ec
+}
+:root[data-mode=dark]:is([data-scene=rain],[data-scene=personal]) :is(.dayHeader,.groupHead,#status,.bottomline,#phoneHead,.shelfHeading){
+  text-shadow:0 1px 5px #03081682
+}
+:root[data-mode=dark]:is([data-scene=rain],[data-scene=personal]) :is(.groupHead button.plain,.bottomline button.plain){color:#fff}
+:root{--gutter:16px;--railRadius:28px}
+@media(min-width:681px){
+  body:not(.split) .shell{grid-template-columns:calc(var(--navw) + var(--gutter)) minmax(0,1fr)}
+  #rail{
+    margin:var(--gutter) 0 var(--gutter) var(--gutter);padding-block:22px 18px;
+    border-radius:var(--railRadius);box-shadow:0 6px 23px -6px #00000029;
+    scrollbar-width:none;overscroll-behavior:contain
+  }
+  #rail::-webkit-scrollbar{display:none}
+  #rail .sections button{border-radius:16px}
+  #rail #monthCalendar{position:relative;border:none}
+  #rail #monthCalendar:before{content:"";position:absolute;inset:0 6px auto;height:1px;background:var(--rule)}
+  #rail .brand{margin-top:0;margin-bottom:4px}
+  :root[data-glass=off] #rail{background:var(--raised)}
+  :root[data-mode=light][data-glass=off] #rail{box-shadow:0 4px 24px -6px #00000021}
+  html.collapsed #rail{padding-inline:9px}
+  html.collapsed #rail .brand{gap:16px}
+  html.collapsed #rail .sections button{height:46px}
+  html.collapsed #rail .sections{gap:7px}
+}
+#frostOptions>.switchBar{margin-top:13px}
+#frostOptions .sliderGrid{row-gap:7px;margin-top:12px}
+#frostOptions .sliderGrid input{margin-top:0}
+#toneSample{margin-top:13px}
+:root[data-liquid=on]{
+  --radius:26px;
+  --glass-base:color-mix(in srgb,var(--raised) var(--bodyTint,40%),transparent);
+  --glass-rail:color-mix(in srgb,var(--bg) calc(var(--bodyTint,40%) + 6%),transparent);
+  --glass-shadow:0 16px 38px -18px #0006,0 4px 10px -5px #03081624;
+  --inner:rgb(255 255 255 / calc(.09 * var(--lightPower)));
+  --optical-tint:linear-gradient(123deg,#ffffff15 0%,#ffffff04 31%,#ffffff01 59%,#ffffff07 100%),var(--glass-base);
+  --sheet:var(--optical-tint);
+  --frost:blur(var(--blur)) saturate(134%);
+  --rule:#f1f5ff24;--glint:#ffffff45
+}
+:root[data-mode=light][data-liquid=on]{
+  --glass-base:color-mix(in srgb,var(--raised) calc(var(--bodyTint,40%) + 8%),transparent);
+  --glass-rail:color-mix(in srgb,var(--raised) calc(var(--bodyTint,40%) + 15%),transparent);
+  --glass-shadow:0 16px 44px -20px #2c436049,0 5px 14px -9px #111f3d28;
+  --inner:rgb(255 255 255 / calc(.24 * var(--lightPower)));
+  --rule:#071e421c
+}
+:root[data-liquid=on] :is(#rail,.sheet,.dateControls,#addBtn,.unit,#phoneNav,#phoneWeek,#toneSample>div){
+  position:relative;isolation:isolate;
+  backdrop-filter:var(--optic,blur(var(--blur,10px))) saturate(140%) brightness(1.025);
+  background:var(--optical-tint);
+  box-shadow:inset 0 5px 16px -6px var(--inner),inset 0 -6px 14px -7px var(--inner),var(--glass-shadow)
+}
+:root[data-liquid=on] :is(#rail,.sheet,.dateControls,#addBtn,.unit,#phoneNav,#phoneWeek,#toneSample>div)::after{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;border-radius:inherit;
+  background:radial-gradient(ellipse 42% 14px at 10% 0%,#fff2,transparent),radial-gradient(ellipse 32% 14px at 89% 102%,#ffffff13,transparent);
+  opacity:var(--lightPower,.64)
+}
+:root[data-liquid=on] #rail{
+  background:linear-gradient(146deg,#ffffff12,#ffffff03 36%,#ffffff07 79%,#ffffff0d),var(--glass-rail)
+}
+:root[data-liquid=on] .sections button[aria-pressed=true]{
+  color:var(--primary);background:color-mix(in srgb,var(--accent) 17%,transparent);
+  box-shadow:0 4px 11px -8px #0006
+}
+:root[data-liquid=on] .sections button[aria-pressed=true] svg{color:var(--accent)}
+:root[data-liquid=on] :is(#addBtn,.dateControls){border-radius:40px}
+:root[data-liquid=on] #addBtn{
+  background:linear-gradient(110deg,#ffffff1e,#ffffff07),color-mix(in srgb,var(--accent) 28%,var(--glass-base));
+  color:var(--primary);font-weight:620
+}
+:root[data-liquid=on] #addBtn:disabled{opacity:.68}
+:root.monoAccent.monoIcons{--green:var(--accent)}
+:root.monoAccent[data-liquid=on] #addBtn{
+  color:var(--onAccent);
+  background:linear-gradient(165deg,var(--accent),color-mix(in srgb,var(--accent) 87%,transparent))
+}
+:root[data-liquid=on] .subjectIcon{border-radius:13px}
+:root[data-liquid=on] :is(.task,.entry):first-child{border-top-left-radius:inherit;border-top-right-radius:inherit}
+:root[data-liquid=on] :is(.task,.entry):last-child{border-bottom-left-radius:inherit;border-bottom-right-radius:inherit}
+:root[data-liquid=on] #toneSample>div{border-radius:22px}
+:root[data-liquid=on] #toneSample:before{background-position:center 68%}
+:root[data-liquid=on] dialog{border-radius:25px;box-shadow:0 18px 70px -10px #04061265}
+:root[data-liquid=on] dialog:not(#reader){
+  backdrop-filter:blur(32px) saturate(142%);
+  background:linear-gradient(123deg,#ffffff08,#ffffff01),color-mix(in srgb,var(--raised) 87%,transparent)
+}
+:root[data-liquid=on] dialog::backdrop{background:#050a182f;backdrop-filter:blur(6px)}
+:root[data-mode=light][data-liquid=on] dialog::backdrop{background:#172a501e}
+:root[data-liquid=on] :is(.outline,.primary,.switchBar,.switchBar button){border-radius:22px}
+:root[data-liquid=on] .sheet .task{padding-left:22px}
+:root[data-liquid=on] .split #panel{box-shadow:none;background:none;backdrop-filter:none}
+:root[data-liquid=on] .split #panel:after{display:none}
+:root[data-material=regular][data-glass=on] #rail{box-shadow:0 10px 24px -14px #0005}
+@media(max-height:740px) and (min-width:681px){
+  :root{--gutter:10px;--railRadius:23px}
+  #rail{padding-block:15px 12px;gap:12px}
+}
+@media(max-width:1030px) and (min-width:681px){
+  :root{--gutter:11px;--railRadius:24px}
+  #rail{padding-inline:12px}
+  :root[data-liquid=on] .sheet .task{padding-left:15px}
+}
+@media(max-width:860px) and (min-width:681px){
+  :root{--gutter:9px;--railRadius:22px}
+  #rail{padding-inline:10px}
+  :root[data-liquid=on] .sheet .task{padding-left:13px}
+  #rail .sections button{border-radius:14px}
+}
+@media(max-width:680px){
+  :root[data-liquid=on]{--radius:22px;--glass-shadow:0 9px 22px -12px #02061b47}
+  :root[data-liquid=on] .sheet .task{padding-left:13px}
+  :root[data-liquid=on] body:not(.split) #canvas{padding-bottom:99px;scroll-padding-bottom:102px}
+  :root[data-liquid=on] #phoneNav{
+    position:fixed;inset:auto 0 0;z-index:4;border:none;margin:0 12px max(10px,env(safe-area-inset-bottom));border-radius:36px;padding:5px;
+    box-shadow:var(--glass-shadow);background-color:var(--glass-rail);
+  }
+  :root[data-liquid=on] #phoneNav button{border-radius:32px}
+  :root[data-liquid=on] #phoneNav button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 18%,transparent)}
+  :root[data-liquid=on] #phoneWeek{border:none;border-radius:28px;padding:4px;gap:1px}
+  :root[data-liquid=on] #phoneWeek button{border-radius:22px}
+  :root[data-liquid=on] .subjectIcon{border-radius:11px}
+  :root[data-liquid=on] .studio[open]{border-radius:19px}
+}
+@media(max-height:635px) and (min-width:681px){
+  #rail{padding-block:10px;gap:7px}
+  #rail .sections button,#rail .sections.bottom button{min-height:34px;padding-block:6px}
+}
+@media(max-width:360px){:root[data-liquid=on] #phoneNav{margin-inline:7px}}
+@media(forced-colors:active){
+ #rail,.sheet,.unit{border:1px solid CanvasText}
+}

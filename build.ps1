@@ -28,13 +28,13 @@ foreach ($file in @("$dll.Core.dll","$dll.WinForms.dll",'.tools\webview2\build\n
 Copy-Item .tools\webview2\LICENSE.txt "$OutDir\WebView2-LICENSE.txt" -Force
 Get-VerifiedArchive 'https://raw.githubusercontent.com/anomalyco/opencode/v1.19.6/LICENSE' '.tools\OpenCode-license.txt' SHA256 '625F0F619133F89BBBB2ABE37369613DFA1885EBA1E50D02170DEB62BB42CB6B'
 Copy-Item .tools\OpenCode-license.txt "$OutDir\OpenCode-LICENSE.txt" -Force
-foreach($name in 'index.html','app.js','agenda.js','bridge.js','studio.js','transfer.js','style.css','studio.css','hills.svg','prism.svg','ribbon.png','icon.ico','mark.png','onest-cyrillic-wght-normal.woff2','onest-latin-wght-normal.woff2','Onest-LICENSE.txt'){
+foreach($name in 'index.html','app.js','agenda.js','shelf.js','shelf.css','liquid.js','rain.js','liquid.css','bridge.js','studio.js','transfer.js','style.css','studio.css','hills.svg','prism.svg','ribbon.png','icon.ico','mark.png','onest-cyrillic-wght-normal.woff2','onest-latin-wght-normal.woff2','Onest-LICENSE.txt'){
     Copy-Item -LiteralPath "ui\$name" -Destination "$OutDir\ui" -Force
 }
 foreach($name in 'diary.js','numbers.js','question.js'){
     Copy-Item -LiteralPath "scripts\$name" -Destination "$OutDir\scripts" -Force
 }
-$flags=@('/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65001','/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.Core.dll','/r:System.Web.Extensions.dll','/r:System.Security.dll',"/r:$dll.Core.dll","/r:$dll.WinForms.dll","/out:$OutDir\CDZ.exe",'/win32manifest:src\app.manifest')
+$flags=@('/nologo','/resource:ui\catalog.js,CdzCatalog','/target:winexe','/platform:x64','/optimize+','/codepage:65001','/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.Core.dll','/r:System.Web.Extensions.dll','/r:System.Security.dll',"/r:$dll.Core.dll","/r:$dll.WinForms.dll","/out:$OutDir\CDZ.exe",'/win32manifest:src\app.manifest')
 $flags+='/r:System.IO.Compression.dll'
 if (Test-Path ui\icon.ico) { $flags+='/win32icon:ui\icon.ico' }
 & $compiler @flags src\*.cs

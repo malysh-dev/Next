@@ -4,15 +4,15 @@ const fs=require('node:fs'),path=require('node:path');
 process.chdir(path.join(__dirname,'..'));
 const {Resvg}=require(require.resolve('@resvg/resvg-js',{paths:[__dirname,path.resolve('.tools/art')]}));
 fs.mkdirSync('docs',{recursive:true});
-for(const key of ['desk','phone','style','ink']){
+for(const key of ['desk','phone','style','ink','shelf','rain']){
   fs.copyFileSync('artifacts/test/showcase-'+key+'.png','docs/'+key+'.png');
 }
 function embed(key){return 'data:image/png;base64,'+fs.readFileSync('docs/'+key+'.png').toString('base64')}
 const scene='<svg xmlns="http://www.w3.org/2000/svg" width="1660" height="946" viewBox="0 0 1660 946">'+
 '<defs>'+
-'<linearGradient id="stone" x1="0" x2="1" y1="0" y2=".65"><stop stop-color="#293958"/><stop offset=".45" stop-color="#121827"/><stop offset="1" stop-color="#263b51"/></linearGradient>'+
-'<radialGradient id="fog" cx=".62" cy=".27" r=".65"><stop stop-color="#4f6893" stop-opacity=".7"/><stop offset="1" stop-color="#405271" stop-opacity="0"/></radialGradient>'+
-'<linearGradient id="line" x2=".28" y2="1"><stop stop-color="#cfdbf4"/><stop offset=".45" stop-color="#4b5772"/><stop offset="1" stop-color="#8094ba"/></linearGradient>'+
+'<linearGradient id="stone" x1="0" x2="1" y1="0" y2=".65"><stop stop-color="#3c3d44"/><stop offset=".45" stop-color="#1c1e24"/><stop offset="1" stop-color="#353942"/></linearGradient>'+
+'<radialGradient id="fog" cx=".62" cy=".27" r=".65"><stop stop-color="#676975" stop-opacity=".72"/><stop offset="1" stop-color="#484b54" stop-opacity="0"/></radialGradient>'+
+'<linearGradient id="line" x2=".28" y2="1"><stop stop-color="#dadce0"/><stop offset=".45" stop-color="#494b52"/><stop offset="1" stop-color="#888d99"/></linearGradient>'+
 '<clipPath id="w"><rect x="58" y="77" width="1170" height="792" rx="22"/></clipPath>'+
 '<clipPath id="p"><rect x="1266" y="104" width="341" height="738" rx="39"/></clipPath>'+
 '<filter id="shade" x="-.3" y="-.3" width="1.6" height="1.7"><feGaussianBlur stdDeviation="30"/></filter></defs>'+

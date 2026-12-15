@@ -1,0 +1,54 @@
+param([string]$Build=(Join-Path $PSScriptRoot '..\artifacts\windows'))
+$ErrorActionPreference='Stop'
+# Registry, desktop and user-profile assertions run only on a fresh disposable runner.
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') {
+    throw 'Run this test on a fresh GitHub-hosted Windows runner'
+}
+$Build=(Resolve-Path -LiteralPath $Build).Path
+$installer=Join-Path $Build 'CDZ-Setup.exe'
+$payload=Get-Content -LiteralPath (Join-Path $Build 'manifest.json') -Raw | ConvertFrom-Json
+$target=Join-Path $env:LOCALAPPDATA 'Programs\CDZ'
+$app=Join-Path $target 'CDZ.exe'
+$programs=Join-Path ([Environment]::GetFolderPath('Programs')) 'ЦДЗ.lnk'
+$desktop=Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'ЦДЗ.lnk'
+$profilePath=Join-Path $env:LOCALAPPDATA 'CdzDesk'
+$probe=Join-Path $profilePath 'empty-test-profile.txt'
+$uninstall='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{BC314B7C-977F-4F29-9543-C56DF8ED624F}_is1'
+$run='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$quiet=@('/VERYSILENT','/NORESTART','/SUPPRESSMSGBOXES')
+foreach ($path in @($uninstall,$target,$programs,$desktop,$profilePath)) {
+    if (Test-Path -LiteralPath $path) {throw 'Expected an empty test computer'}
+}
+function Test-CdzInstallation {
+    if (!(Test-Path -LiteralPath $uninstall) -or !(Test-Path -LiteralPath $app)) {throw 'Missing registration'}
+    $w=New-Object -ComObject WScript.Shell
+    foreach ($link in @($programs,$desktop)) {
+        if (!(Test-Path -LiteralPath $link) -or $w.CreateShortcut($link).TargetPath -ne $app) {throw 'Missing or invalid shortcut'}
+    }
+    foreach ($file in $payload) {
+        $path=Join-Path $target $file.name
+        if ((Get-FileHash -LiteralPath $path).Hash -ne $file.hash) {throw "Mismatch after installation of $($file.name)"}
+    }
+    if ((Get-ItemProperty -LiteralPath $run -Name 'CdzDesk' -ErrorAction SilentlyContinue).CdzDesk) {throw 'Autostart must remain disabled'}
+    if ((Get-ItemProperty -LiteralPath $uninstall).DisplayVersion+'.0' -ne (Get-Item -LiteralPath $app).VersionInfo.FileVersion) {throw 'Incorrect version'}
+    Write-Output "Verified $($payload.Count) files, Windows registration and both shortcuts"
+}
+function Install-CdzOnRunner {
+    $p=Start-Process -FilePath $installer -ArgumentList ($quiet+@('/SP-','/TASKS=desktopicon')) -WindowStyle Hidden -Wait -PassThru
+    if($p.ExitCode){throw "Setup returned $($p.ExitCode)"}
+    Test-CdzInstallation
+}
+Install-CdzOnRunner
+$null=New-Item -ItemType Directory -Path $profilePath
+'fixture' | Set-Content -LiteralPath $probe
+Install-CdzOnRunner
+if ((Get-Content -LiteralPath $probe -Raw).Trim() -ne 'fixture') {throw 'Upgrade changed the profile'}
+$remove=Join-Path $target 'unins000.exe'
+if (!(Test-Path -LiteralPath $remove)) {throw 'Missing uninstaller'}
+$p=Start-Process -FilePath $remove -ArgumentList $quiet -WindowStyle Hidden -PassThru -Wait
+if ($p.ExitCode) {throw "Uninstall returned $($p.ExitCode)"}
+foreach ($path in @($app,$uninstall,$programs,$desktop)) {
+    if (Test-Path -LiteralPath $path) {throw 'Uninstall did not remove the program'}
+}
+if ((Get-Content -LiteralPath $probe -Raw).Trim() -ne 'fixture') {throw 'Uninstall changed the profile'}
+Write-Output 'PASS Windows setup, upgrade and removal. User data retained.'

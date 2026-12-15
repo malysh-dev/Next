@@ -2,13 +2,15 @@
 <html lang="ru" data-theme="glass"><head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-src https://www.youtube-nocookie.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src https:; base-uri 'none'; form-action 'none'; frame-src https://www.youtube-nocookie.com">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>ЦДЗ</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="studio.css">
+<link rel="stylesheet" href="shelf.css">
+<link rel="stylesheet" href="liquid.css">
 <script src="bridge.js" defer></script><script src="app.js" defer></script>
-<script src="studio.js" defer></script><script src="transfer.js" defer></script><script src="agenda.js" defer></script></head>
+<script src="shelf.js" defer></script><script src="liquid.js" defer></script><script src="rain.js" defer></script><script src="studio.js" defer></script><script src="transfer.js" defer></script><script src="agenda.js" defer></script></head>
 <body>
 <svg class="defs" aria-hidden="true"><defs>
 <symbol id="sync" viewBox="0 0 24 24"><path d="M20 6v5h-5M4 18v-5h5m10.7-2a7.8 7.8 0 0 0-14-4m-1.4 6a7.8 7.8 0 0 0 14 4"/></symbol>
@@ -59,8 +61,10 @@
 <symbol id="more" viewBox="0 0 24 24"><path d="M4.5 12h.2M12 12h.2M19.5 12h.2" stroke-width="3.5"/></symbol>
 <symbol id="sendFile" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 14v4q0 2 2 2h12q2 0 2-2v-4"/></symbol>
 <symbol id="sidePic" viewBox="0 0 24 24"><rect x="2.75" y="4" width="18.5" height="16" rx="3"/><path d="M9 4v16m7-11-3 3 3 3"/></symbol>
+<symbol id="magnify" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></symbol>
+<symbol id="historyPic" viewBox="0 0 24 24"><path d="M3 9h18L12 3 3 9Zm3 3v6m4-6v6m4-6v6m4-6v6M3 21h18"/></symbol>
 </defs></svg>
-<div id="wallLayer" aria-hidden="true"><div id="art"></div><div id="wallMedia"></div><div id="tint"></div></div>
+<div id="wallLayer" aria-hidden="true"><div id="art"></div><div id="rainLayer"></div><div id="wallMedia"></div><div id="tint"></div></div>
 <div class="shell">
 <aside id="rail">
   <div class="brand"><img src="mark.png" alt="">ЦДЗ<div class="gap"></div><button id="quickMode" class="square" title="Сменить режим" aria-label="Сменить режим"><svg aria-hidden="true"><use href="#sun"/></svg></button><button id="collapse" class="square" aria-expanded="true" aria-controls="rail" title="Свернуть панель" aria-label="Свернуть панель"><svg aria-hidden="true"><use href="#sidePic"/></svg></button></div>
@@ -134,6 +138,7 @@
   <button id="showManual" class="plain">Ввести вопрос вручную</button>
 </div>
 <button id="collect" class="outline" hidden>Собрать вопросы теста</button>
+<button id="lastReview" class="sheet" hidden><svg aria-hidden="true"><use href="#list"/></svg><span>Последний разбор<small id="lastReviewLabel"></small></span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
 <div id="batchSummary" hidden></div>
 <div id="results" aria-live="polite"></div>
 <div id="panel" class="sheet">
@@ -154,10 +159,11 @@
 <div class="modelNote" id="modelNote"></div>
 </section>
 <section id="booksPage" hidden>
-  <h1>Учебники</h1><p class="subtitle">8 класс · Издания 2025–2026 годов</p>
+  <div class="top shelfHeading"><div><h1>Учебники</h1><p id="shelfCaption" class="subtitle"></p></div>
+    <div class="gap"></div><button class="outline" id="editShelf"><svg aria-hidden="true"><use href="#pen"/></svg>Изменить</button></div>
   <div id="bookList" class="sheet"></div>
-  <p>Для номеров из практикума используется учебник алгебры. Когда известна страница, программа сверяет её с найденным условием. Если не хватает рисунка или текста, добавьте его к заданию.</p>
-  <p>Источники условий — Буду5 и ГДЗ Топ. Ссылки на найденные номера сохраняются рядом с ответом.</p>
+  <p>ЦДЗ сверяет условия на сайтах «Буду5» и «ГДЗ Топ». Ссылка на найденный номер появится рядом с ответом.</p>
+  <p id="manualBooks" hidden>Для своих изданий можно открыть поиск в Яндексе из задания. Перед поиском вы увидите, какие слова попадут в запрос.</p>
 </section>
 </main>
 <nav id="phoneNav" aria-label="Разделы на телефоне">
@@ -166,6 +172,46 @@
   <button data-view="booksPage"><svg aria-hidden="true"><use href="#shelf"/></svg>Учебники</button>
   <button id="phoneSettings"><svg aria-hidden="true"><use href="#settings"/></svg>Настройки</button>
 </nav></div>
+<dialog id="schoolSetup" aria-labelledby="schoolTitle" aria-describedby="schoolAbout">
+  <header class="shelfHeader">
+    <div class="top">
+      <h2 id="schoolTitle" tabindex="-1">Мои учебники</h2><div class="gap"></div>
+      <select id="bookGrade" aria-label="Класс"></select>
+      <button id="leaveShelf" class="square" aria-label="Отменить изменения" hidden><svg><use href="#x"/></svg></button>
+    </div>
+    <p id="schoolAbout">Выберите по одному учебнику на предмет. По ним ЦДЗ найдёт условия заданий.</p>
+    <div class="bookFilters">
+      <label class="bookField"><svg aria-hidden="true"><use href="#magnify"/></svg>
+        <input id="bookSearch" type="search" autocomplete="off" placeholder="Предмет или автор" aria-label="Поиск по предмету или фамилии автора">
+      </label>
+      <button class="outline" id="ownBook"><svg aria-hidden="true"><use href="#plus"/></svg>Своя книга</button>
+    </div>
+    <div class="shelfViews" role="group" aria-label="Показать учебники">
+      <button id="showCatalog" aria-pressed="true">Все книги</button>
+      <button id="showPicks" aria-pressed="false">Выбрано <span id="pickCount" aria-live="polite">0</span></button>
+      <span class="gap"></span><small id="editionHint">Издания 2025–2026</small>
+    </div>
+  </header>
+  <div id="catalogList" role="group" aria-label="Список учебников"></div>
+  <footer class="shelfFooter">
+    <p id="shelfError" role="alert" hidden></p>
+    <div class="tools">
+      <label><input id="reviewShelf" type="checkbox">Показывать при каждом запуске</label>
+      <span class="gap"></span><button class="primary" id="saveShelf" disabled>Продолжить</button>
+    </div>
+  </footer>
+</dialog>
+<dialog id="addBookDialog" aria-labelledby="ownBookTitle">
+  <div class="top"><h2 id="ownBookTitle">Свой учебник</h2><span class="gap"></span><button class="square" data-dismiss aria-label="Закрыть"><svg><use href="#x"/></svg></button></div>
+  <form id="bookForm">
+    <label>Предмет<input id="ownSubject" list="schoolSubjects" placeholder="Например, физика" required maxlength="60" autocomplete="off"></label>
+    <datalist id="schoolSubjects"></datalist>
+    <label>Автор или название учебника<input id="ownAuthor" required maxlength="100" placeholder="Как на обложке" autocomplete="off"></label>
+    <label>Год издания<select id="ownYear"></select></label>
+    <p id="ownHint" role="status"></p><p id="ownError" role="alert" hidden></p>
+    <div class="tools"><button id="removePick" class="plain" type="button">Убрать</button><span class="gap"></span><button id="addPick" class="primary" type="submit">Добавить</button></div>
+  </form>
+</dialog>
 <dialog id="calendarPopup"><div class="top"><h2>Календарь</h2><button class="square" data-dismiss aria-label="Закрыть"><svg><use href="#x"/></svg></button></div><div id="phoneMonth"></div></dialog>
 <dialog id="memoPopup"><div class="top"><h2 id="memoTitle">Заметка</h2><button class="square" data-dismiss aria-label="Закрыть"><svg><use href="#x"/></svg></button></div><label>Что важно помнить<textarea id="memoEdit" rows="5" maxlength="800" placeholder="Например, взять линейку и циркуль"></textarea></label><div class="tools"><button id="memoClear" class="plain">Очистить</button><div class="gap"></div><button id="memoSave" class="primary">Сохранить</button></div></dialog>
 <dialog id="themes" class="studio">
@@ -186,10 +232,18 @@
       </div>
       <h3>Цвет основы</h3><div id="paletteGrid"></div>
       <div class="tintRow"><h3>Акцент</h3><div id="swatches"></div></div>
-      <label class="option"><span>Стекло<small>Светлые края и полупрозрачные панели</small></span><input id="frostToggle" type="checkbox" role="switch"></label>
+      <label class="option"><span>Стекло<small>Прозрачные панели поверх фона</small></span><input id="frostToggle" type="checkbox" role="switch"></label>
+      <div id="frostOptions">
+        <div class="switchBar" aria-label="Тип стекла">
+          <button data-material="regular">Матовое</button>
+          <button data-material="liquid">Liquid Glass</button>
+        </div>
       <div id="frostSliders" class="sliderGrid">
-        <label>Прозрачность <output id="alphaLabel"></output><input id="alphaRange" type="range" min="10" max="65" step="5"></label>
-        <label>Размытие <output id="blurLabel"></output><input id="blurRange" type="range" min="2" max="36" step="2"></label>
+        <label>Прозрачность <output id="alphaLabel"></output><input id="alphaRange" type="range" min="10" max="85" step="5"></label>
+        <label>Размытие <output id="blurLabel"></output><input id="blurRange" type="range" min="0" max="36" step="2"></label>
+        <label id="bendField">Преломление <output id="bendLabel"></output><input id="bendRange" type="range" min="0" max="100" step="5"></label>
+        <label id="shineField">Блики <output id="shineLabel"></output><input id="shineRange" type="range" min="0" max="100" step="5"></label>
+      </div>
       </div>
       <div class="liveLook" id="toneSample"><div><svg aria-hidden="true"><use href="#feather"/></svg><strong>Литература</strong><small>План рассказа</small><span><svg aria-hidden="true"><use href="#check"/></svg></span></div></div>
     </section>
@@ -201,6 +255,11 @@
         <button class="plain" id="unloadWall" hidden>Удалить файл</button>
       </div>
       <small id="wallInfo">Фото до 20 МБ или видео до 200 МБ. Файл остаётся на устройстве.</small>
+      <details class="wallImport" id="wallImport">
+        <summary>Видео по прямой ссылке</summary>
+        <div class="linkRow"><input id="wallLink" aria-label="Ссылка на MP4 или WebM" type="url" autocomplete="off" maxlength="1600" placeholder="https://…/video.mp4"><button class="outline" id="applyWallLink">На фон</button></div>
+        <small id="wallLinkHint" role="status">Нужен файл MP4 или WebM до 200 МБ с разрешением на загрузку. Копия сохранится на устройстве.</small>
+      </details>
       <div class="sliderGrid" id="wallSliders">
         <label><span id="veilName">Затемнение</span> <output id="tintLabel"></output><input id="tintRange" type="range" min="20" max="90" step="5"></label>
         <label>Размытие фона <output id="softLabel"></output><input id="softRange" type="range" min="0" max="24" step="1"></label>
@@ -210,12 +269,12 @@
           <label>По горизонтали <output id="panXLabel"></output><input id="panXRange" type="range" min="0" max="100" step="1"></label>
           <label>По вертикали <output id="panYLabel"></output><input id="panYRange" type="range" min="0" max="100" step="1"></label>
         </div>
-        <label class="option" id="videoControl" hidden><span>Воспроизводить видео<small>Без звука, с паузой при сворачивании</small></span><input id="playWall" type="checkbox" role="switch"></label>
       </div>
+      <label class="option" id="videoControl" hidden><span>Живой фон<small>Без звука, с паузой при сворачивании</small></span><input id="playWall" type="checkbox" role="switch"></label>
       <hr>
-      <label for="ytLink">Видео с YouTube</label>
+      <label for="ytLink">Отдельный плеер YouTube</label>
       <div class="linkRow"><input id="ytLink" type="url" autocomplete="off" maxlength="400" placeholder="https://youtu.be/…"><button id="applyVideo" class="outline">Открыть</button></div>
-      <small id="ytMessage" role="status">Плеер появится над заданиями. При открытии видео приложение подключится к YouTube.</small>
+      <small id="ytMessage" role="status">Плеер откроется над заданиями. Для обоев за текстом выберите «Дождь» или свой видеофайл.</small>
       <button id="disableVideo" class="plain" hidden>Убрать плеер</button>
     </section>
     <section id="blocksPage" class="visualPage" hidden>
@@ -314,25 +373,39 @@
       <button class="settingsRow" id="moveOpen"><svg aria-hidden="true"><use href="#sendFile"/></svg><span>Перенос записей<small>Открыть готовые ответы на другом устройстве</small></span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
       <p id="desktopAdvice">Сверните окно, чтобы оставить программу в трее. Крестик завершает работу.</p>
       <button id="hide" class="outline">Свернуть в трей</button>
-      <small class="versionMark">ЦДЗ · 3.0</small>
+      <small class="versionMark">ЦДЗ · 3.1</small>
     </section>
     <section id="aiSection" class="prefPage" hidden>
-      <h3>Бесплатные модели OpenCode</h3>
+      <h3>Подключение ИИ</h3>
       <div class="aiStatus"><span id="aiLamp"></span><strong id="aiState" role="status">Проверяем настройки</strong></div>
-      <label>Подключение<select id="aiProvider"><option value="disabled">Выключено</option><option value="free">OpenCode Free · без ключа</option><option value="key">OpenCode · свой API-ключ</option></select></label>
+      <label>Основной сервис<select id="aiProvider"><option value="disabled">Выключено</option><option value="free">OpenCode Free · без ключа</option><option value="key">OpenCode · свой API-ключ</option><option value="zai">Z.ai · GLM Flash</option></select></label>
       <section id="keyPanel" hidden>
         <label>Ключ OpenCode<input id="aiKey" type="password" maxlength="512" placeholder="Вставьте ключ" spellcheck="false" autocomplete="off"></label>
         <div class="tools"><button id="saveKey" class="outline">Сохранить ключ</button></div>
         <small id="keyPolicy">Ключ хранится на этом устройстве. После сохранения его нельзя посмотреть в приложении.</small>
       </section>
-      <button id="forgetKey" class="plain" hidden>Удалить сохранённый ключ</button>
+      <button id="forgetKey" class="plain" hidden>Удалить ключ OpenCode</button>
       <div id="aiConfig">
-        <label>Как решать<select id="aiMode"><option value="both">MiMo и Hy4 · с проверкой</option><option value="mimo">MiMo V2.6 Flash</option><option value="hy">Hy4 Flash</option></select></label>
+        <label id="aiModeLabel">Как решать<select id="aiMode"><option value="both">MiMo и Hy4 · с проверкой</option><option value="mimo">MiMo V2.6 Flash</option><option value="hy">Hy4 Flash</option></select></label>
         <small id="modeExplain"></small>
-        <label class="option"><span>Готовить письменные задания<small>Предмет, условие и рисунки из учебника получат выбранные модели. Снимки и файлы из МЭШ добавляются вручную.</small></span><input id="prepare" type="checkbox" role="switch"></label>
         <button id="checkAI" class="outline">Проверить подключение</button>
+        <section id="zaiPanel">
+          <div class="reserveHead"><strong id="zaiTitle">Резервный сервис</strong><button class="plain" id="openZai">Получить ключ <svg aria-hidden="true"><use href="#open"/></svg></button></div>
+          <small>Для текста — GLM-4.7-Flash, для рисунков — GLM-4.6V-Flash. Нужен Standard API Key без подписки. Перед запросом проверяем цену в тарифе Z.ai.</small>
+          <label>Ключ Z.ai<input id="zaiKey" type="password" maxlength="512" placeholder="Вставьте ключ" spellcheck="false" autocomplete="off"></label>
+          <div class="tools"><button id="saveZai" class="outline">Сохранить ключ</button><button id="checkZai" class="outline">Проверить Z.ai</button></div>
+          <label class="option" id="reserveRow"><span>Резерв при сбое<small>Если OpenCode недоступен или достиг лимита, отправить условие и выбранное изображение в Z.ai. Резерв даёт один ответ без подстановки.</small></span><input id="zaiBackup" type="checkbox" role="switch"></label>
+        </section>
       </div>
-      <p id="aiGuide">Только бесплатные модели. Проверка отправляет один короткий пример без данных из дневника. У сервиса есть дневной лимит.</p>
+      <button id="forgetZai" class="plain" hidden>Удалить ключ Z.ai</button>
+      <label id="autoOption" class="option"><span>Готовить письменные задания<small>Предмет, условие и рисунки получат выбранные сервисы. Снимки и файлы из МЭШ добавляются вручную.</small></span><input id="prepare" type="checkbox" role="switch"></label>
+      <section id="usagePanel">
+        <strong>Попытки сегодня</strong>
+        <div class="usageRow"><span>OpenCode<small id="ocPause"></small></span><b id="ocAttempts">0</b></div>
+        <div class="usageRow"><span>Z.ai<small id="zaiPause"></small></span><b id="zaiAttempts">0</b></div>
+        <small>Считаем попытки этого приложения с полуночи по Москве. Общий остаток у сервиса неизвестен. Пауза показывает время нашей следующей попытки.</small>
+      </section>
+      <p id="aiGuide"></p>
       <p>Проверьте ответы перед заполнением. Отправка теста учителю остаётся за вами.</p>
     </section>
     <section id="alertsSection" class="prefPage" hidden>
@@ -350,6 +423,12 @@
 </dialog>
 <dialog id="historyModal"><div class="top"><h2>История и очередь</h2><button data-dismiss class="square" aria-label="Закрыть"><svg><use href="#x"/></svg></button></div>
 <div id="drafts"></div></dialog>
+<dialog id="reviewModal" aria-labelledby="reviewTitle">
+  <div class="top"><h2 id="reviewTitle">Все ответы</h2><button data-dismiss class="square" aria-label="Закрыть"><svg><use href="#x"/></svg></button></div>
+  <p id="reviewCount"></p>
+  <div id="reviewAnswers"></div>
+  <button class="plain" id="copyReview"><svg aria-hidden="true"><use href="#copy"/></svg>Скопировать ответы</button>
+</dialog>
 <dialog id="batchModal"><div class="top"><h2>Вопросы теста</h2><button data-dismiss class="square" aria-label="Закрыть"><svg><use href="#x"/></svg></button></div>
 <p id="batchCount"></p><div id="questions"></div>
 <p id="batchPrivacy">Проверьте текст и снимите отметки с лишнего. В OpenCode уйдут только выбранные условия и варианты ответа.</p>

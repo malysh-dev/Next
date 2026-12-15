@@ -26,30 +26,65 @@ function confirmAction(title,text,label,fn){
   const d=$('confirm');$('confirmHeading').textContent=title;$('questionText').textContent=text;$('yes').textContent=label;
   d.returnValue='cancel';d.onclose=()=>{if(d.returnValue==='ok')fn()};d.showModal();
 }
-const errors={auth:'Проверьте ключ и доступ к модели в настройках OpenCode.',limit:'Лимит бесплатных запросов исчерпан.',price:'Бесплатность модели не подтверждена. Запрос остановлен.',unavailable:'Сервис временно недоступен.',timeout:'Модель не успела ответить.',cancelled:'Остановлено.',missing:'Не найден OpenCode.',unclear:'Не хватает данных для ответа.',invalid:'Ответ или файл не удалось прочитать.'};
+const canCheckTwice=()=>state.ai?.mode==='both'&&!state.ai?.usingZai&&state.ai?.provider!=='zai'&&!needsConnection();
+const modelTitle=id=>({'mimo-v2.6-flash-free':'MiMo V2.6 Flash','hy4-flash-free':'Hy4 Flash','glm-4.7-flash':'Z.ai · GLM-4.7-Flash','glm-4.6v-flash':'Z.ai · GLM-4.6V-Flash','chat-review':'ChatGPT'}[id]||'Модель');
+const errors={auth:'Проверьте ключ и доступ к модели в настройках ИИ.',limit:'Лимит бесплатных запросов исчерпан.',price:'Бесплатность модели не подтверждена. Запрос остановлен.',unavailable:'Сервис временно недоступен.',timeout:'Модель не успела ответить.',cancelled:'Остановлено.',missing:'Не найден OpenCode.',unclear:'Не хватает данных для ответа.',invalid:'Ответ или файл не удалось прочитать.'};
+const sameGroup=id=>id?state.drafts.filter(x=>x.group===id).sort((a,b)=>a.number-b.number):[];
+const completeCount=rows=>'Готово '+rows.filter(r=>r.displayAnswer).length+' из '+rows.length;
+const reviewStatus=r=>r.agreed?'Ответы совпали':r.pending?'В очереди':r.displayAnswer?'Ответ для проверки':r.answers.length===2&&!r.answers.some(a=>a.error)?'Модели не согласны':'Нужна проверка';
+function reviewList(id){
+  const rows=sameGroup(id),box=$('reviewModal'),body=$('reviewAnswers');
+  if(!rows.length||state.working)return;
+  $('reviewCount').textContent=completeCount(rows)+'. Нажмите на строку, чтобы посмотреть объяснение.';
+  body.replaceChildren();
+  for(const row of rows){
+    const b=btn('','',()=>{
+      if(state.working||!state.drafts.some(x=>x.key===row.key&&x.group===id))return;
+      box.close();send('draft',{id:row.key});
+    });
+    const text=el('span','',row.displayAnswer||reviewStatus(row));
+    if(row.displayAnswer)text.append(el('small','',row.agreed?'Ответы совпали':modelTitle(row.answers[0].model)));
+    b.append(el('span','qnum','№ '+row.number),text,icon('arrow'));
+    body.append(b);
+  }
+  const ready=rows.filter(r=>r.displayAnswer);
+  $('copyReview').disabled=!ready.length;
+  $('copyReview').onclick=()=>copy(ready.map(r=>'№ '+r.number+' — '+r.displayAnswer).join('\n'));
+  box.showModal();box.scrollTop=0;
+}
 function result(){
   const d=state.drafts.find(x=>x.key===current),target=$('results');target.replaceChildren();
-  const group=d?.group?state.drafts.filter(x=>x.group===d.group):[];
+  const group=sameGroup(d?.group);
+  const last=!current&&!state.split&&!state.working&&!image&&!$('body').value.trim()?sameGroup(state.drafts[0]?.group):[];
+  show('lastReview',last.length>1&&last.some(entry=>entry.displayAnswer));
+  if(!$('lastReview').hidden){
+    $('lastReviewLabel').textContent=completeCount(last)+' · '+last[0].created;
+    $('lastReview').onclick=()=>reviewList(last[0].group);
+  }
   show('batchSummary',group.length>0);
   if(group.length){
     const choices=el('div','nums');
     for(const entry of group){
-      const b=btn(String(entry.number),entry.agreed?'agree':entry.pending?'':'differ',()=>send('draft',{id:entry.key}));
+      const b=btn(String(entry.number),entry.agreed?'agree':entry.displayAnswer||entry.pending?'':'differ',()=>send('draft',{id:entry.key}));
+      b.setAttribute('aria-label','Вопрос '+entry.number+'. '+reviewStatus(entry));
       b.title=entry.label;b.setAttribute('aria-pressed',String(d.key===entry.key));choices.append(b);
     }
-    $('batchSummary').replaceChildren(el('small','', 'Совпало ответов — '+group.filter(x=>x.agreed).length+' из '+group.length),choices);
-    const fillable=group.filter(x=>x.canFind&&x.agreed&&!x.pending&&state.ai?.mode==='both'&&state.ai?.provider!=='disabled');
+    const line=el('div','reviewLine'),matched=group.filter(x=>x.agreed).length;
+    line.append(el('small','',completeCount(group)+(matched?' · Совпало '+matched:'')));
+    if(!state.working&&group.length>1)line.append(btn('Все ответы','plain',()=>reviewList(d.group)));
+    $('batchSummary').replaceChildren(line,choices);
+    const fillable=group.filter(x=>x.canFind&&x.agreed&&!x.pending&&canCheckTwice());
     if(fillable.length&&!state.working)$('batchSummary').append(btn('Проверить перед заполнением','outline',()=>previewFill(d.group,fillable)));
   }
   if(!d)return;
   const card=el('article','answer'),hasError=d.answers.some(x=>x.error);
   const solo=d.answers.length===1&&!hasError&&!d.pending;
-  const title=d.agreed?'Ответы совпали':state.working&&d.answers.length<2?'Получаем ответы':d.pending?'Ожидает повтора':hasError?'Проверка не завершена':solo?'Ответ одной модели':'Ответы различаются';
-  card.append(el('div','head '+(d.agreed?'success':'warn'),title));
+  const title=d.agreed?'Ответы совпали':d.pending&&state.working?'Получаем ответы':d.pending?'Ожидает повтора':hasError?'Проверка не завершена':solo?d.answers[0].model==='chat-review'?'Разбор из чата':'Ответ одной модели':'Ответы различаются';
+  card.append(el('div','head '+(d.agreed?'success':solo?'':'warn'),title));
   if(d.agreed)card.append(el('p','', 'Сверьте объяснения перед отправкой. Обе модели могут ошибиться.'));
   if(d.pending&&state.retry)card.append(el('p','',state.hourly?'Повтор не раньше '+state.retry+' мск, пока программа открыта.':'Автоповтор отключён. Вопрос сохранён.'));
   for(const a of d.answers){
-    const r=el('div','row');r.append(el('small','',a.model==='mimo-v2.6-flash-free'?'MiMo V2.6 Flash':'Hy4 Flash'));
+    const r=el('div','row');r.append(el('small','',modelTitle(a.model)));
     if(a.error)r.append(el('span','warn',errors[a.error]||'Нет ответа.'));
     else {
       const sol=mode==='text'?a.answer:a.answer.split(',').map(n=>'Вариант '+n+' — '+options[Number(n)-1]).join(' · ');
@@ -73,14 +108,14 @@ function history(){
   if(!state.drafts.length)root.append(el('p','','Здесь появятся вопросы с ответами и те, которые ждут свободного лимита.'));
   for(const d of state.drafts){
     const div=el('div','draft'),button=btn(d.label,'',()=>{$('historyModal').close();send('draft',{id:d.key})});
-    button.append(el('small','',d.created+' · '+(d.agreed?'Совпали':d.pending?'В очереди':'Проверить')));
+    button.append(el('small','',d.created+' · '+reviewStatus(d)));
     const remove=btn('','square',()=>confirmAction('Удалить вопрос?', 'С устройства будут удалены условие, вложение и ответы на этот вопрос.','Удалить',()=>send('remove',{id:d.key})));
     remove.disabled=state.working;remove.append(icon('x'));remove.title='Удалить вопрос';div.append(button,remove);root.append(div);
   }
 }
 function updateButtons(){
   $('solve').disabled=!state.ready||state.working||(!$('body').value.trim()&&!image)||!!current;
-  $('solve').textContent=state.working?state.waitText:current?'Вопрос в истории':needsConnection()?'Подключить ИИ':state.retry?'Поставить в очередь':state.ai?.mode==='both'?'Решить и сверить':'Решить';
+  $('solve').textContent=state.working?state.waitText:current?'Вопрос в истории':needsConnection()?'Подключить ИИ':state.retry?'Поставить в очередь':canCheckTwice()?'Решить и сверить':'Решить';
   show('cancel',state.working);$('body').disabled=state.working;
   for(const id of ['clear','read','collect','removePic','attach','historyBtn'])$(id).disabled=state.working;
   $('copyQuestion').disabled=!$('body').value.trim();
@@ -105,7 +140,7 @@ function render(){
   $('instructions').textContent=state.host==='uchebnik.mos.ru'?'Откройте нужный вопрос, затем проверьте, что условие прочитано полностью.':sel?'Найдите «'+sel.title+'» и нажмите «Перейти». Проверьте таймер и число попыток перед началом.':!state.connected?'Войдите на странице МЭШ справа. Вернитесь к списку и нажмите «Обновить», если он не обновится сам.':'Выберите материал в дневнике. Можно вернуться к списку, не закрывая задание.';
   $('nh').textContent=state.drafts.length||'';
   const count=state.drafts.filter(d=>d.pending).length;
-  $('modelNote').textContent=state.retry?'Лимит или сбой OpenCode. В очереди — '+count+'. '+(state.hourly?'Следующая попытка после '+state.retry+' мск.':'Автоповтор выключен.'):'Только бесплатные модели. Ответы в МЭШ отправляете вы.';
+  $('modelNote').textContent=state.retry&&count?'В очереди — '+count+'. '+(state.hourly?'Следующая попытка после '+state.retry+' мск.':'Автоповтор выключен.'):state.retry?'Новые запросы к ИИ на паузе до '+state.retry+' мск. Сохранённые ответы доступны.':'Только бесплатные модели. Ответы в МЭШ отправляете вы.';
   dashboard();history();updateButtons();result();
 }
 function showImage(container,data,description){
@@ -174,7 +209,7 @@ function previewBatch(m){
     const ok=await copy(text,false);
     label.textContent=ok?'Вопросы скопированы':'Выделите текст и нажмите Ctrl + C';
   };
-  $('sendBatch').textContent=needsConnection()?'Подключить ИИ':state.retry?'Поставить в очередь':state.ai?.mode==='both'?'Решить и сверить':'Решить';
+  $('sendBatch').textContent=needsConnection()?'Подключить ИИ':state.retry?'Поставить в очередь':canCheckTwice()?'Решить и сверить':'Решить';
   $('batchModal').showModal();
 }
 function previewFill(key,group){
@@ -216,6 +251,7 @@ function receive(e){
   if(m.type==='question'){setQuestion(m.question,m.draft);if(!state.split)view('workspace')}
   if(m.type==='preview')previewBatch(m);
   if(m.type==='work')updateWork(m);
+  if(m.type==='shelfResult')shelf.reply(m);
   if(m.type==='diagram'){
     const box=$('diagram-'+m.id);
     if(box&&box.parentElement.open&&m.diagram.startsWith('data:image/png;base64,')){
@@ -233,7 +269,7 @@ function receive(e){
   if(m.type==='state'){
     if(m.lastDraft!==state.lastDraft&&m.lastDraft)current=m.lastDraft;
     if(current&&!m.drafts.some(d=>d.key===current))current='';
-    state=m;studio.syncState(m);render();
+    state=m;studio.syncState(m);render();shelf.ready();
   }
   studio.receive(m);
 }

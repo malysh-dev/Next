@@ -1,12 +1,7 @@
 'use strict';
 // Parsing is local. Only numeric references and fixed public-domain works form network URLs.
 const phoneLibrary=(()=>{
-  const books=[
-    {code:'math',subject:'Алгебра и практикум',author:'Ю. Н. Макарычев, Н. Г. Миндюк',series:'8 класс',index:322,match:/Алгебра 8 класс\. Макарычев, Миндюк/i},
-    {code:'ru',subject:'Русский язык',author:'С. Г. Бархударов, С. Е. Крючков',series:'8 класс',index:160,match:/Русский язык 8 класс\. Бархударов/i},
-    {code:'geo',subject:'Геометрия',author:'Л. С. Атанасян, В. Ф. Бутузов',series:'7–9 классы · М34 · Базовый уровень',index:63,match:/Геометрия 7[-–]9 класс\. Атанасян/i},
-    {code:'earth',subject:'География',author:'А. И. Алексеев, В. В. Николина',series:'8 класс · Полярная звезда',match:/географии 8 класс учебник Алексеев, Николина/i}
-  ];
+  const books=schoolEditions.map(b=>({...b,match:new RegExp(b.pattern,'i')}));
   const book=name=>/алгебра|практикум по математике/i.test(name)?'math':/^геометри/i.test(name)?'geo':/^географи/i.test(name)?'earth':/^русский/i.test(name)?'ru':'';
   const base='https://budu5.com',geo='https://gdz.top/8-klass/geografiya/alekseev-poljarnaja-zvezda-uchebnik/';
   const clean=s=>(s||'').replace(/\s+/g,' ').trim();
@@ -41,8 +36,76 @@ const phoneLibrary=(()=>{
     }
     return /^\d+$/.test(t)?'№ '+t:t.length>105?t.slice(0,102)+'…':t;
   }
+  const key=s=>clean(s).toLowerCase().replace(/ё/g,'е');
+  const course='практикум по математике';
+  const math=k=>k==='математика'||k==='алгебра';
+  const safe=(s,max)=>s.length>=2&&s.length<=max&&/^[а-яёa-z\d .,’'«»()№\-–—]+$/i.test(s)&&/[а-яёa-z]{2}/i.test(s)&&
+    !/\d{5}|(?:[a-zа-яё]{2,}\.)+(?:ru|com|org|net|рф|io)(?![a-zа-яё])/i.test(s)&&!privateTask(s);
+  function selectBooks(raw){
+    if(!Number.isInteger(raw?.grade)||raw.grade<1||raw.grade>11||!Array.isArray(raw.picks)||!raw.picks.length||raw.picks.length>40)return null;
+    const seen=new Set(),picks=[];
+    for(const p of raw.picks){
+      if(!p||typeof p.subject!=='string')return null;
+      const subject=clean(p.subject),k=key(subject);
+      if(seen.has(k)||!safe(subject,60))return null;
+      seen.add(k);
+      if(p.code){
+        const b=books.find(b=>b.code===p.code&&b.grade<=raw.grade&&raw.grade<=b.through);
+        if(!b||key(b.subject)!==k&&!(k===course&&math(key(b.subject))))return null;
+        picks.push({subject:k===course?'Практикум по математике':b.subject,author:b.author,code:b.code,year:'2025–2026'});
+      }else{
+        if(typeof p.author!=='string'||!safe(clean(p.author),100)||!/^(2025–2026|19[5-9]\d|20[0-2]\d)$/.test(p.year))return null;
+        picks.push({subject,author:clean(p.author),code:'',year:String(p.year)});
+      }
+    }
+    return {configured:true,grade:raw.grade,review:!!raw.review,practice:!!raw.practice&&!seen.has(course)&&[...seen].some(math),picks};
+  }
+  function forSubject(shelf,subject,task){
+    if(!shelf?.configured)return;
+    const picks=shelf.picks;
+    let k=key(subject);
+    if(k.startsWith(course))k=course;
+    if(k===course&&shelf.practice)k=picks.some(p=>key(p.subject)==='алгебра')?'алгебра':'математика';
+    else if(/^история(?:\s|$)/.test(k)){
+      const hint=k+' '+key(task);
+      const world=/всеобщ|чубарьян|нового времени|средни[хе] век/.test(hint);
+      const local=/истори[ияю] россии|торкунов|отечественн[а-я]+ истори/.test(hint);
+      if(world&&local)return;
+      if(world||local)k=world?'всеобщая история':'история россии';
+      else{
+        const options=picks.filter(p=>['история','всеобщая история','история россии'].includes(key(p.subject)));
+        return options.length===1?options[0]:undefined;
+      }
+    }
+    if(k==='иностранный (английский) язык')k='английский язык';
+    const exact=picks.find(p=>key(p.subject)===k);
+    if(exact)return exact;
+    const candidates=picks.filter(p=>[' (','. ',' · '].some(end=>k.startsWith(key(p.subject)+end)));
+    return candidates.length===1?candidates[0]:undefined;
+  }
+  function bind(row,shelf){
+    if(!shelf?.configured)return;
+    const code=forSubject(shelf,row.subject,row.task)?.code||'';
+    if(row.book===code)return;
+    if(row.answer){
+      if(row.state!=='own'&&!row.bookOrigin&&row.links?.some(l=>/^https:\/\/(?:budu5\.com|gdz\.top|www\.euroki\.org)\//.test(l.url)))row.bookOrigin=row.book;
+    }else if(!row.picture&&!row.supplement&&!row.transferred&&row.state!=='own'&&/\d|§|№/.test(row.task)){
+      Object.assign(row,{condition:'',diagram:'',source:'',links:[]});
+      if(['needs','waiting'].includes(row.state))Object.assign(row,{reason:'',state:row.requested?'waiting':'new'});
+    }
+    row.book=code;
+  }
+  function query(row,shelf){
+    if(!row||privateTask(row.task))return '';
+    const p=forSubject(shelf,row.subject,row.task);if(!p)return '';
+    let r;try{r=parse(row.task,p.code,true)}catch{return ''}
+    if(!r||!r.page&&!r.para&&!r.numbers.length)return '';
+    let name=books.find(b=>b.code===p.code)?.subject||p.subject;
+    if(key(name)===course)name='Математика';
+    return name+' '+shelf.grade+' класс '+p.author+' учебник '+p.year+(r.page?' стр. '+r.page:'')+(r.para?' § '+r.para:'')+(r.numbers.length?' № '+r.numbers.join(', '):'');
+  }
   const problem=()=>{throw Error('material')};
-  function parse(task,code){
+  function parse(task,code,queryOnly=false){
     let t=clean(task).toLowerCase();
     const page=t.match(/(?:^|\s)с(?:тр(?:аниц[аеуы])?)?\.?\s*(\d{1,3})\b/);
     const para=t.match(/(?:параграф(?:а|у)?|§)\s*\.?\s*(\d{1,3})\b/);
@@ -58,14 +121,22 @@ const phoneLibrary=(()=>{
       let prev=0;
       for(const token of entry[1].matchAll(/([\-–—]?)\s*(\d{1,4})/g)){
         const n=Number(token[2]);
-        if(!n||token[1]&&(!prev||n<=prev||n-prev>7))problem();
+        if(!n||n>2500||token[1]&&(!prev||n<=prev||n-prev>7))problem();
         if(token[1])for(let i=prev+1;i<n;i++)if(!numbers.includes(i))numbers.push(i);
         if(!numbers.includes(n))numbers.push(n);
         prev=n;
       }
     }
     if(!numbers.length&&!page&&!para&&!/(?:из учебника|в учебнике|рабочая тетрадь|задача из|№\s*\d|упр\.)/i.test(task))return null;
-    if(!numbers.length||numbers.length>8||!code||/из сборника|дидактич|рабоч[аеуюй]+ тетрад|р\.?\s?т\.?|карточк|вариант\s*\d|другой учебник|мордкович|мерзляк|разумеев|разумовск|ладыженск|погорелов/i.test(task)||(code==='earth')!==!!para)problem();
+    if(numbers.length>8)problem();
+    if(!queryOnly){
+      const b=books.find(x=>x.code===code);
+      if(!b||(b.kind==='page'?!page:!numbers.length)||(code==='earth')!==!!para)problem();
+      if(code==='geo'&&/вопрос[а-я]*\s+(?:для|к|по|№|\d)/i.test(task))problem();
+      if(/из сборника|дидактич|рабоч[а-яё]+ тетрад|(?:^|\s)р\.?\s?т\.?(?=\s|$)|карточк|вариант\s*\d|другой учебник|мордкович|разумеев|погорелов/i.test(task))problem();
+      for(const author of t.match(/макарычев|миндюк|бархударов|крючков|атанасян|бутузов|алексеев|николин|мерзляк|полонск|тростенцов|разумовск|ладыженск|рыбченков|торкунов|чубарьян|мединск|баранов/g)||[])
+        if(!key(b.author).includes(author))problem();
+    }
     return {numbers,page:Number(page?.[1]||0),para:Number(para?.[1]||0)};
   }
   function plain(html){
@@ -73,7 +144,7 @@ const phoneLibrary=(()=>{
       .replace(/<(?:br|\/p|\/li)\b[^>]*>/gi,'\n').replace(/<sup>([1234567])<\/sup>/gi,'^$1').replace(/<[^>]+>/g,'')
       .replace(/&(?:#(\d+)|#x([\da-f]+)|([a-z]+));/gi,(all,d,h,k)=>{
         if(d||h)return String.fromCodePoint(parseInt(d||h,d?10:16));
-        return ({nbsp:' ',laquo:'«',raquo:'»',mdash:'—',ndash:'–',quot:'"',amp:'&',lt:'<',gt:'>',hellip:'…',minus:'−',sup2:'²',sup3:'³',times:'×'})[k]||all;
+        return ({nbsp:' ',bull:'•',laquo:'«',raquo:'»',mdash:'—',ndash:'–',quot:'"',amp:'&',lt:'<',gt:'>',hellip:'…',minus:'−',sup2:'²',sup3:'³',times:'×'})[k]||all;
       });
     return value.replace(/[ \t\r\u00a0]+/g,' ').replace(/\n\s*/g,'\n').trim();
   }
@@ -84,9 +155,35 @@ const phoneLibrary=(()=>{
   }
   function find(b,html,n){
     heading(b,html);
-    const link=html.match(new RegExp('href\\s*=\\s*"(/gdztask/view/\\d+)"[^>]{0,250}title="(?:Упражнение|Задание)\\s+'+n+'">\\s*'+n+'\\s*</a>','i'));
-    if(!link)problem();
-    return base+link[1];
+    const label=b.kind==='page'?'Страница':'(?:Упражнение|Задание|Номер)';
+    const re=new RegExp('href\\s*=\\s*"(/gdztask/view/\\d+)"[^>]{0,250}title="'+label+'\\s+'+n+'(?:\\. Страница \\d{1,3})?">\\s*'+n+'\\s*</a>','gi');
+    const hits=new Set([...html.matchAll(re)].filter(m=>b.code!=='geo'||!m[0].includes('gid=')).map(m=>m[1]));
+    if(hits.size!==1)problem();
+    return base+[...hits][0];
+  }
+  function single(b,html,title,n,ref){
+    const page=b.kind==='page';
+    const prefix=page?'Страница':'(?:Номер|Упражнение|Задание)';
+    if(!html.includes('/gdz/view/'+b.index+'"')||!new RegExp('^'+prefix+' '+n+'\\s+-\\s+','i').test(title))problem();
+    if(page?ref.page!==n:ref.page&&!title.endsWith('Страница '+ref.page))problem();
+    const parts=[];
+    for(const match of html.matchAll(/<div class="panel panel-warning"[^>]*>\s*<div class="panel-heading">\s*<h3[^>]*>\s*Вопрос\s*<\/h3>\s*<\/div>\s*<div class="panel-body">\s*<div data-audit-panel-participants="[^"]*">/gi)){
+      const start=match.index+match[0].length;
+      const block=html.slice(start,start+25001);
+      const end=block.search(/<div\s+(?:class="panel panel-|id="ads)|<script\b|<h3\b/i);
+      if(end<0)problem();
+      parts.push(block.slice(0,end));
+    }
+    if(!parts.length||!page&&parts.length!==1)problem();
+    if(!page||!ref.numbers?.length)return parts.join('<br>');
+    return ref.numbers.map(k=>{
+      const hits=parts.filter(p=>new RegExp('^\\s*'+k+'[.)]\\s*','m').test(plain(p)));
+      if(hits.length!==1)problem();
+      if((plain(hits[0]).match(/^\s*\d{1,3}[.)]\s*/gm)||[]).length===1)return hits[0];
+      const lines=(hits[0].match(/<p\b[\s\S]*?<\/p>/gi)||[]).filter(p=>new RegExp('^'+k+'[.)]\\s*').test(plain(p)));
+      if(lines.length!==1||/<img\b/i.test(hits[0]))problem();
+      return lines[0];
+    }).join('<br>');
   }
   function exercise(b,html,n,ref,images){
     const title=heading(b,html);
@@ -95,8 +192,9 @@ const phoneLibrary=(()=>{
       if(!html.includes('rel="canonical" href="'+geo+ref.para+'-'+n+'"')||!/2023\s*[-–]\s*2026/.test(html)||!title.startsWith('Номер '+n+', страница '+(ref.page?ref.page+' -':'')))problem();
       fragment=html.match(/<div class="exercisetool"\s*>([\s\S]{1,18000}?)<\/div>/i)?.[1]||'';
       if(!fragment.includes('<strong>'))problem();
-    }else{
-      const header=html.match(new RegExp('№\\s*'+n+'\\s+учебника\\s+20(?:23|24|25)\\s*[-–]\\s*2026\\s*\\(стр\\.\\s*(\\d+)\\):</b>','i'));
+    }else if(b.kind==='page'||b.kind==='single')fragment=single(b,html,title,n,ref);
+    else{
+      const header=html.match(new RegExp('№\\s*'+n+'\\s+учебника\\s+20(?:22|23|24|25)\\s*[-–]\\s*2026\\s*\\(стр\\.\\s*(\\d+)\\):</b>','i'));
       if(!header||ref.page&&Number(header[1])!==ref.page||!html.includes('/gdz/view/'+b.index+'"'))problem();
       let start=html.indexOf('data-audit-panel-participants=',header.index+header[0].length);
       if(start<0||start>header.index+800)problem();
@@ -212,7 +310,8 @@ const phoneLibrary=(()=>{
     if(quotes(task)){
       const exact=await literature(task,fetch);
       if(exact)return exact;
-      if(/произведени|повест|роман|текст|цитат|рассказ|книг|«/i.test(task))problem();
+      if(/произведени|повест|роман|цитат|рассказ|«/i.test(task))problem();
+      if(/текст|книг|выпис[а-яё]*\s+из/i.test(task)&&!/(?:упр(?:ажнени[яеи])?\.?|№|задани[яе]|задач[иауы]?)\s*№?\s*\d/i.test(task))problem();
     }
     if(/файл|вложен|по фото|на картинке|приложен|см\. материал|по видео/i.test(task))problem();
     const ref=parse(task,row.book);
@@ -220,9 +319,10 @@ const phoneLibrary=(()=>{
     const b=books.find(x=>x.code===row.book);if(!b)problem();
     const index=b.code==='earth'?'':await fetch(base+'/gdz/view/'+b.index);
     const images=[],links=[],texts=[];
-    for(const n of ref.numbers){
+    if(b.code!=='earth'&&!/20(?:[01]\d|2[0-5])\s*[-–]\s*2026\s+год/.test(index))problem();
+    for(const n of b.kind==='page'?[ref.page]:ref.numbers){
       const url=b.code==='earth'?geo+ref.para+'-'+n:find(b,index,n);
-      const label=(ref.para?'§ '+ref.para+' · ':'')+'№ '+n;
+      const label=b.kind==='page'?'С. '+n:(ref.para?'§ '+ref.para+' · ':'')+'№ '+n;
       const body=exercise(b,await fetch(url),n,ref,images);
       texts.push(label+'\n'+body);links.push({title:label,url});
     }
@@ -230,5 +330,5 @@ const phoneLibrary=(()=>{
     return {text,links,source:b.author+' · 2025–2026',diagram:await bundle(images,fetch)};
   }
   const privateTask=t=>privateData(t)||/(?:www\.|[\w.%-]+@|телефон\s*[:=]|адрес\s*[:=]|соцсети|фио\s*[:=]|почт[ау]\s*[:=]|телеграм|(?:учител|классн[а-яё]* руководител|преподавател)[а-яё]*\s*:|[А-ЯЁ][а-яё]{2,}\s+[А-ЯЁ][а-яё]+(?:ович|евич|овна|евна)(?![а-яё])|\b\d{9,}\b|\b\d{1,2}\s*[А-ЯЁ]\s+класс)/i.test(t);
-  return {books,book,clean,test,questionURL,privateData,privateTask,written,caption,lookup,parse,find,exercise,extract,verbatim};
+  return {books,book,selectBooks,forSubject,bind,query,clean,test,questionURL,privateData,privateTask,written,caption,lookup,parse,find,exercise,extract,verbatim};
 })();

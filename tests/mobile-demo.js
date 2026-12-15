@@ -32,6 +32,9 @@ window.checkPhone=async round=>{
     await document.fonts.ready;
     await check(()=>document.fonts.check('16px Onest','Задания'));
     if(round===1){
+      await check(()=>$('schoolSetup').open&&$('saveShelf').disabled&&$('catalogList').scrollWidth<=$('catalogList').clientWidth+1);
+      document.querySelector('[data-book$="-math"]').click();$('saveShelf').click();
+      await check(()=>!$('schoolSetup').open&&work.shelf.configured&&work.shelf.picks[0].code==='math');
       document.querySelector('#written .task').click();
       await check(()=>$('written').innerText.includes('x = 6'));
       $('phoneCalendar').click();
@@ -51,6 +54,7 @@ window.checkPhone=async round=>{
       await check(()=>work.notes.some(n=>n.answer==='6 м'));
       await sleep(2400);
     }else if(round===2){
+      await check(()=>!$('schoolSetup').open&&work.shelf.configured&&work.shelf.picks[0].code==='math');
       await check(()=>work.theme==='ink'&&work.notes.length===5&&work.notes.some(n=>n.answer==='6 м'));
       const pack=await transfer.seal([{subject:'Язык',due:chosen,task:'Подберите антоним',answer:'День — ночь.'}]);
       const restored=await transfer.unseal(pack.file,pack.code);

@@ -1,0 +1,101 @@
+#schoolSetup[open]{
+  --inset:26px;
+  width:min(660px,calc(100vw - 32px));height:min(704px,calc(100dvh - 40px));max-height:calc(100vh - 24px);
+  display:flex;flex-direction:column;padding:0;overflow:hidden;border-radius:26px
+}
+#schoolTitle{font-size:1.55rem;font-weight:690;outline:none}
+.shelfHeader{flex:none;padding:23px var(--inset) 0}
+#schoolAbout{margin:6px 0 17px;color:var(--secondary);line-height:1.42;text-wrap:pretty}
+#schoolSetup select,#bookForm select{
+  max-width:100%;font:inherit;font-weight:540;line-height:1.4;background:var(--field);color:var(--primary);
+  border:1px solid var(--edge);border-radius:11px;padding:8px 11px;cursor:pointer;min-height:40px
+}
+#schoolSetup select:focus-visible,#bookForm select:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+#schoolSetup option,#bookForm option{background:var(--raised);color:var(--primary)}
+#schoolSetup #bookGrade{font-size:.93rem}
+#leaveShelf{margin-right:-8px}
+.bookFilters{display:flex;align-items:stretch;gap:12px}
+.bookField{display:flex;align-items:center;gap:9px;min-width:0;flex:1;background:var(--field);border-radius:14px;padding:0 12px;box-shadow:inset 0 0 0 1px var(--edge)}
+.bookField:focus-within{outline:2px solid var(--focus);outline-offset:1px}
+.bookField svg{width:20px;height:20px;fill:none;stroke:var(--secondary);stroke-width:1.8;flex:none;stroke-linecap:round}
+.bookField input#bookSearch{margin:0;padding:10px 0;background:none;color:var(--primary);border:none;outline:0;min-width:0}
+#ownBook{border-radius:14px;color:var(--accent);padding-inline:16px}
+.shelfViews{display:flex;align-items:center;gap:18px;margin-top:12px}
+.shelfViews button{min-height:43px;padding:8px 1px;color:var(--secondary);border-radius:0;font-weight:550;gap:5px}
+.shelfViews button[aria-pressed=true]{color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
+#pickCount{font-variant-numeric:tabular-nums;font-weight:650}
+#catalogList{flex:1;min-height:0;padding:6px calc(var(--inset) - 12px) 9px;overflow:auto;overscroll-behavior:contain;border-block:1px solid var(--rule)}
+.bookChoice{display:flex;align-items:center;padding:2px 0}
+.pickBook{display:flex;align-items:center;min-width:0;flex:1;justify-content:flex-start;gap:14px;border-radius:15px;min-height:66px;padding:11px 12px;color:var(--primary);text-align:left}
+.pickBook[aria-pressed=true]{background:var(--selected)}
+.pickBook:focus-visible{outline-offset:-2px}
+.bookCopy{min-width:0;display:grid;flex:1;gap:3px;overflow-wrap:anywhere;line-height:1.32}
+.bookCopy strong{font-size:1rem;font-weight:620;letter-spacing:-.012em}
+.bookCopy>span{font-size:.92rem;font-weight:445;color:var(--secondary)}
+.bookCopy small{font-size:.8rem;font-weight:430;color:var(--faint)}
+.pickMark{width:22px;height:22px;display:grid;place-items:center;flex:none;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--faint)}
+.pickMark svg.glyph{opacity:0;width:16px;height:16px;stroke-width:2.6}
+[aria-pressed=true] .pickMark{background:var(--accent);box-shadow:none;color:var(--onAccent)}
+[aria-pressed=true] .pickMark svg{opacity:1}
+.practiceChoice{display:flex;align-items:center;justify-content:space-between;gap:9px;margin:3px 12px 7px 64px;font-size:.875rem;color:var(--secondary)}
+#schoolSetup .practiceChoice select{font-size:.875rem;min-height:34px;max-width:52%;padding:5px 8px}
+.emptyShelf{padding:42px 12px;text-align:center;display:grid;justify-items:center;gap:12px}
+.emptyShelf p{margin:0 0 5px;color:var(--secondary)}
+.shelfFooter{padding:16px var(--inset) 19px;flex:none}
+.shelfFooter label{display:flex;align-items:center;gap:9px;font-size:.89rem;line-height:1.25;color:var(--secondary);font-weight:470}
+.shelfFooter button.primary,#bookForm .primary{padding:11px 21px;min-height:43px;border-radius:14px}
+#shelfError,#ownError{color:var(--warn);margin:0 0 10px}
+#bookForm select{display:block;width:100%;margin-top:7px;min-height:45px}
+#ownHint{color:var(--secondary);margin-block:16px}
+#bookList .bookItem{overflow-wrap:anywhere}
+#bookList .bookItem p{color:var(--secondary)}
+#bookList .bookItem small{display:block;margin-top:4px}
+#booksPage .shelfHeading .subtitle{margin-top:5px}
+@media (hover:hover) and (pointer:fine){
+ .pickBook:hover{background:var(--hover)}
+ .pickBook[aria-pressed=true]:hover{background:var(--selected);box-shadow:inset 0 0 0 1px var(--edge)}
+ .shelfViews button:hover{color:var(--primary)}
+}
+@media(max-width:550px){
+ #schoolSetup[open]{--inset:17px;width:calc(100vw - 16px);height:min(770px,calc(100dvh - 16px));max-height:calc(100vh - 16px);border-radius:22px}
+ #schoolTitle{font-size:1.26rem;line-height:1.2}
+ .shelfHeader{padding-top:15px}
+ #schoolAbout{font-size:.88rem;margin:7px 0 13px}
+ #schoolSetup #bookGrade{padding:6px;min-height:38px}
+ .bookFilters{gap:7px}
+ #ownBook{padding:0 11px;font-size:.87rem;gap:4px}
+ .bookField{gap:6px;padding-inline:9px}
+ .bookField input#bookSearch{font-size:.91rem;min-height:43px;text-overflow:ellipsis}
+ #ownBook svg{width:16px}
+ .shelfViews{gap:12px;margin-top:5px}
+ .shelfViews small{font-size:.76rem}
+ .shelfViews .gap{display:none}
+ #editionHint{margin-left:auto}
+ .shelfFooter{padding-block:12px}
+ .shelfFooter button.primary{font-size:.92rem;padding-inline:14px}
+ .shelfFooter label{max-width:175px;font-size:.8rem}
+ .pickBook{gap:10px;padding-block:12px;min-height:67px}
+ .pickBook .subjectIcon{width:34px;height:34px}
+ .bookCopy>span{font-size:.88rem}
+ .bookCopy strong{font-size:.97rem}
+ .practiceChoice{margin:4px 11px 9px 16px;line-height:1.25}
+ #schoolSetup .practiceChoice select{min-height:42px}
+ .bookItem{gap:14px;padding:16px}
+}
+@media(max-width:380px){
+ #schoolTitle{font-size:1.13rem}
+ #editionHint,#ownBook svg{display:none}
+ #ownBook{padding-inline:7px}
+ .bookField svg{width:17px}
+ .shelfFooter label{font-size:.785rem}
+ #schoolSetup .practiceChoice select{max-width:55%}
+}
+@media(max-height:520px){
+ #schoolSetup[open]{height:calc(100dvh - 12px);max-height:calc(100vh - 12px)}
+ .shelfHeader{padding-top:9px}
+ #schoolAbout,.shelfViews small{display:none}
+ .bookFilters,.shelfViews{margin-top:6px}
+ .shelfViews button{min-height:33px;padding-block:5px}
+ .shelfFooter{padding-block:7px}
+}
+@media(max-height:285px){#schoolSetup[open]{overflow:auto}#catalogList{min-height:160px}}

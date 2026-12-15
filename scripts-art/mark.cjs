@@ -8,6 +8,10 @@ const write=(name,bytes)=>{fs.mkdirSync(path.dirname(name),{recursive:true});fs.
 const compact=art.replace('<g id="symbol">','<g id="symbol" transform="translate(-28 -28) scale(1.11)">');
 write('ui/mark.png',render(art,144));
 write('docs/icon.png',render(art,384));
+// Full-height welcome panel at 3x the classic 164:314 wizard aspect ratio.
+const panel=fs.readFileSync('scripts-art/setup.svg','utf8').replace('<!-- icon -->',
+  '<g transform="translate(113 290) scale(.52)">'+art.slice(art.indexOf('<defs>'),art.indexOf('</svg>'))+'</g>');
+write('windows/wizard.png',render(panel,492));
 const fg=art.replace(/<g id="base">[\s\S]*?<\/g>/,'').replace('<g id="symbol">','<g id="symbol" transform="translate(66 66) scale(.742)">');
 write('android/app/src/main/res/drawable-nodpi/ic_foreground.png',render(fg,432));
 write('android/app/src/main/res/drawable-nodpi/ic_launcher_flat.png',render(art,192));

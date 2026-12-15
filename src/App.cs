@@ -34,6 +34,7 @@ namespace Cdz {
   }
   public class MessageIn {
     public List<Note> rows;
+    public Bookshelf shelf;
     public string action,id,stamp,text,date,subject,image;
     public int number;
     public int[] numbers;
@@ -79,6 +80,7 @@ namespace Cdz {
         data=new Cache();notice="Сохранённые данные не открылись. Обновите список.";
       }
       askWritten=(model,q,cancel)=>RequestAnswers(model,new[]{q},cancel)[0];
+      askGroup=RequestAnswers;
       Notes.Restore(data,library);ApplyTheme();
       foreach(var view in new[]{scanner,diary,test,ui}){view.Visible=view==ui;Controls.Add(view);}
       ui.DefaultBackgroundColor=BackColor;
@@ -101,10 +103,10 @@ namespace Cdz {
     }
     void RestoreDesk(){Opacity=1;ShowInTaskbar=true;Show();WindowState=FormWindowState.Normal;Activate();Arrange();if(ready)RefreshTime();}
     int displayedHour=-1;
-    bool displayedPause;
+    string displayedPause="";
     void RefreshTime(){
       var d=Data.Today.ToString("yyyy-MM-dd");
-      if(dayKey==d&&displayedHour==MoscowHour&&displayedPause==(data.cooldown>DateTime.UtcNow))return;
+      if(dayKey==d&&displayedHour==MoscowHour&&displayedPause==PauseStatus)return;
       dayKey=d;Send();
     }
     void Arrange(){
@@ -174,7 +176,7 @@ namespace Cdz {
           CheckLogin();
           if(!scanning&&!working&&data.hourly&&DateTime.UtcNow>=nextScan)await Scan();
           Reminder();
-          if(!scanning&&!working&&HasAI&&data.hourly&&data.drafts.Any(d=>d.pending)&&DateTime.UtcNow>=data.cooldown)await RetryOne();
+          if(!scanning&&!working&&HasAI&&data.hourly&&data.drafts.Any(d=>d.pending)&&DateTime.UtcNow>=NextAI)await RetryOne();
           await NextNote();
         };
         pulse.Start();Send();await Scan();
@@ -208,13 +210,13 @@ namespace Cdz {
     void Send(){
       if(closed||ui.CoreWebView2==null||Host(ui)!=Data.UiHost)return;
       displayedHour=MoscowHour;
-      displayedPause=data.cooldown>DateTime.UtcNow;
+      displayedPause=PauseStatus;
       SendNotes();RefreshWidget();
-      var drafts=data.drafts.Select(d=>new {d.key,d.label,d.created,d.pending,d.answers,d.group,d.question.number,agreed=Models.Consensus(d),canFill=CanCompare&&d.question.stamp!=""&&d.question.stamp==sourceStamp&&OnExam(),
+      var drafts=data.drafts.Select(d=>new {d.key,d.label,d.created,d.pending,d.answers,d.group,d.question.number,agreed=Models.Consensus(d),canFill=CanCompare&&Models.Consensus(d)!=""&&d.question.stamp!=""&&d.question.stamp==sourceStamp&&OnExam(),
         displayAnswer=Models.Display(d),canFind=OnExam()&&d.question.number>0&&d.question.stamp==QuestionStamp(d.question)});
       ui.CoreWebView2.PostWebMessageAsJson(Data.Pack(new {type="state",ready,notice,stage,connected,split,inTest,scanning,working,selected,progress,total,lastDraft,waitText,
         host=Host(Browser),openTab=test.Source!=null&&test.Source.AbsoluteUri!="about:blank",hourly=data.hourly,autoStart=AutoStart,
-        retry=displayedPause?data.cooldown.AddHours(3).ToString("dd.MM HH:mm"):"",
+        retry=PauseLabel(NextAI),
         data.alerts,ai=AIState(),visible=Visible,data.lastGood,data.lastCheck,items=data.items,drafts=drafts.ToList()}));
     }
     void Toast(string content){
@@ -255,8 +257,10 @@ namespace Cdz {
           case "savePackage":SavePackage(msg);break;
           case "loadPackage":LoadPackage(msg);break;
           case "saveMemo":case "getMemo":Memo(msg);break;
-          case "aiProvider":case "aiMode":case "aiKey":case "forgetKey":ConnectionOption(msg);break;
+          case "aiProvider":case "aiMode":case "aiKey":case "forgetKey":case "zaiKey":case "forgetZai":case "zaiBackup":ConnectionOption(msg);break;
+          case "openZai":System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://z.ai/manage-apikey/apikey-list"){UseShellExecute=true});break;
           case "checkAI":await TestConnection();break;
+          case "checkZai":await TestConnection(true);break;
           case "font":data.fontSize=Math.Max(15,Math.Min(30,msg.number));Save();Send();break;
           case "prepare":data.prepare=msg.value&&RequireAI();Save();Send();if(data.prepare)await NextNote();break;
           case "done":if(note!=null){note.done=msg.value;Save();Send();}break;
@@ -266,6 +270,8 @@ namespace Cdz {
           case "document":LoadDocument(msg.id);break;
           case "addNote":AddNote(msg);break;
           case "deleteNote":if(note!=null&&note.manual&&!working){data.notes.Remove(note);Save();Send();}break;
+          case "shelf":SelectBooks(msg.shelf);break;
+          case "findBook":FindBook(note);break;
           case "source":GoSource(msg.id,msg.number);break;
           case "diagram":ShowDiagram(note);break;
           case "diaryNote":if(note!=null&&Data.Link.IsMatch(note.url))OpenDiary(new Item{id=note.id,url=note.url});break;

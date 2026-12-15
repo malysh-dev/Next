@@ -18,7 +18,9 @@ const cards=[card('Биология','Запишите определение ф
 const material=(kind,index,status='todo')=>({kind,title:'Повторение '+index,status,index});
 let port,catalog={},ready=false,stored={},visits=0,failVisit=false,willLimit=false,permission=false;
 const asks=[],events=[];
-let wasSaved=false;
+let wasSaved=false,clockOffset=0,primaryIssue='',backupIssue='';
+let questionIndex=1,secondQuestion='Прибавьте 3 к 1',writes=0;
+class TestClock extends Date {static now(){return Date.now()+clockOffset}}
 const native={
   addEventListener(name,f){port=data=>f({data})},
   postMessage(m){
@@ -35,15 +37,28 @@ const native={
         else if(m.text===cards[1].url)reply({state:'detail',count:3,materials:[material('Видео',0),material('Кратковременный тест',1),material('Тест',2,'done')]});
         else reply({state:'detail',count:1,materials:[material('Тематический тест',0)]});
         break;
-      case 'key':reply(true);break;
+      case 'key':case 'zaiKey':reply(true);break;
       case 'permission':permission=true;break;
-      case 'ask':asks.push(m);if(willLimit)reply(null,'limit');else reply('{"answer":"4","why":"Два плюс два."}');break;
+      case 'numbers':
+        if(m.set)questionIndex=m.set.to;
+        reply({current:questionIndex,total:2});break;
+      case 'read':
+        if(m.set)writes++;
+        reply({state:'ok',editable:true,mode:'text',options:[],body:'ЗАДАНИЕ '+questionIndex+'\n'+(questionIndex===1?'Сложите 2 и 2':secondQuestion)});break;
+      case 'ask':{
+        asks.push(m);
+        const error=m.model.startsWith('glm-')?backupIssue:willLimit?'limit':primaryIssue;
+        if(error)reply(null,error);
+        else if(m.group)reply(JSON.stringify([1,2].map(n=>({n,answer:'4',why:'Сложение.'}))));
+        else reply('{"answer":"4","why":"Два плюс два."}');
+        break;
+      }
       default:if(m.ticket)reply(null,'unexpected');
     }
   }
 };
-const context=vm.createContext({window:{cdzBridge:native},TextEncoder,crypto:webcrypto,setInterval:()=>{},setTimeout,clearTimeout,console});
-vm.runInContext(read('library.js')+'\nthis.lib=phoneLibrary;',context);
+const context=vm.createContext({window:{cdzBridge:native},Date:TestClock,TextEncoder,crypto:webcrypto,setInterval:()=>{},setTimeout,clearTimeout,console});
+vm.runInContext(fs.readFileSync(path.join(__dirname,'..','ui','catalog.js'),'utf8')+'\n'+read('library.js')+'\nthis.lib=phoneLibrary;',context);
 const lib=context.lib;
 async function main(){
   for(const name of ['Задание в тетради','См. в тетради','Сделать задание, записанное в тетради.','Д/з записано в тетради!','Подготовиться к диктанту','ЦДЗ','Просмотреть видео','Устно: номер 12','Письменно не нужно','По желанию посмотреть видео','Видео к уроку'])
@@ -55,6 +70,25 @@ async function main(){
   check(lib.parse('Упр. 5-7, 9','ru').numbers.join(',')==='5,6,7,9','ranges');
   check(lib.parse('§ 12 вопросы 1,3 устно. Вопрос 2 письменно','earth').numbers.join(',')==='2','only written question');
   assert.throws(()=>lib.parse('№ 1-12','math'));
+  const books={grade:8,review:true,practice:true,picks:[{subject:'Алгебра',code:'b154'},{subject:'Всеобщая история',code:'b356'},{subject:'История России',code:'b355'},{subject:'Физика',year:'2025',author:'Автор примера'}]};
+  const shelf=lib.selectBooks(books);
+  check(shelf.review&&lib.forSubject(shelf,'Практикум по математике','22').code==='b154','default practice book follows algebra');
+  check(!lib.forSubject(shelf,'История','Стр. 27')&&lib.forSubject(shelf,'История','Всеобщая история, стр. 27').code==='b356','history disambiguation');
+  check(lib.query({subject:'Физика',task:'Стр. 44 № 8, запишите вывод'},shelf)==='Физика 8 класс Автор примера учебник 2025 стр. 44 № 8','author search without original text');
+  check(!lib.query({subject:'Физика',task:'Стр. 44 № 8 https://example.invalid'},shelf),'private text never in search');
+  const separate=lib.selectBooks({...books,picks:[...books.picks,{subject:'Практикум по математике',code:'math'}]});
+  check(!separate.practice&&lib.forSubject(separate,'Практикум по математике','22').code==='math','separate practice');
+  check(!lib.selectBooks({...books,grade:9})&&!lib.selectBooks({...books,picks:[...books.picks,books.picks[0]]}),'grade and duplicates');
+  check(!lib.selectBooks({grade:8,picks:[{subject:'Физика',year:'2025',author:'https://example.invalid'}]}),'private author');
+  for(const sample of ['№ 11, Мерзляк','Рабочая тетрадь № 7','вариант 3 № 5']){
+    assert.throws(()=>lib.parse(sample,'math'));passed++;
+  }
+  check(lib.parse('Упр. 71, выписать из текста два слова','ru').numbers[0]===71,'numbered assignment in a book');
+  const row={subject:'Алгебра',book:'math',answer:'4',condition:'Задание',task:'№ 11',state:'draft',links:[{url:'https://budu5.com/gdztask/view/123'}]};
+  const waitRow={...row,state:'waiting',answer:'',requested:true};
+  lib.bind(row,shelf);lib.bind(waitRow,shelf);
+  check(row.bookOrigin==='math'&&row.book==='b154'&&row.answer==='4','previous answer marked');
+  check(!waitRow.links.length&&!waitRow.condition&&waitRow.state==='waiting','old source cleared');
   check(lib.verbatim({samples:['А.','Б.'],wanted:2},'2,1')==='1. Б.\n2. А.','verbatim');
   check(!lib.verbatim({samples:['А.','Б.'],wanted:2},'2,2'),'duplicate rejected');
   check(lib.privateData('Телефон +7 (000) 000-00-00')&&lib.privateData('тест https://example.invalid'),'privacy filter');
@@ -70,6 +104,11 @@ async function main(){
   check(stored.items.length===2&&stored.items.every(row=>lib.test.test(row.kind)),'video filtering');
   check(catalog.days[day(1)].notes===1&&catalog.days[day(1)].tests===2,'widget summary');
   check(!state().ai.hasKey&&asks.length===0,'default AI disabled');
+  check(!get('work').shelf.configured&&!get('work').shelf.picks.length,'clean profile requires selection');
+  await action('shelf',{shelf:{grade:8,picks:[]}});
+  check(!!get('shelfResult').problem,'cannot save empty list');
+  await action('shelf',{shelf:{grade:8,practice:true,picks:[{subject:'Алгебра',code:'math'},{subject:'Русский язык',code:'ru'}]}});
+  check(stored.shelf?.configured&&stored.shelf.picks.length===2&&!get('shelfResult').problem,'selected books saved');
   await action('write',{id:stored.notes[0].id});
   check(!!get('setupAI')&&asks.length===0,'disabled writes prompt setup only');
   failVisit=true;await action('scan');
@@ -110,12 +149,55 @@ async function main(){
   const before=asks.length;
   await action('solve',{question:{...q,body:'Сайт https://example.invalid'}});
   check(asks.length===before,'no URLs sent');
+  port({type:'site',page:'mock',host:'uchebnik.mos.ru',inTest:true,exam:true});
+  await action('collect');
+  check(get('preview').questions.length===2&&questionIndex===1&&asks.length===before,'preview reads only, returns to start');
+  await action('batch',{numbers:[1,2]});
+  const firstBatch=asks.length;
+  check(firstBatch===before+2&&asks.slice(-2).every(a=>a.group)&&state().drafts[0].agreed==='4','a pair of questions goes as one request per model');
+  await action('batch',{numbers:[1,2]});
+  check(asks.length===firstBatch&&state().drafts.slice(0,2).every(d=>d.agreed==='4'),'re-open answers for no quota cost');
+  secondQuestion='Сколько будет восемь поделить на два?';
+  await action('collect');await action('batch',{numbers:[1,2]});
+  check(asks.length===firstBatch+2&&asks.slice(-2).every(a=>!a.group&&a.text.includes(secondQuestion)),'send only the changed question, no answered task');
+  check(!writes&&state().drafts[0].group===state().drafts[1].group,'no automatic answers, saved as a set');
+  port({type:'site',page:'',host:'school.mos.ru',inTest:false,exam:false});
   const requestsAtLimit=asks.length;willLimit=true;
   await action('write',{id:stored.notes[0].id});
   check(stored.notes[0].state==='waiting'&&stored.cooldown>Date.now()+5*3600000&&state().retry,'quota queue');
   check(asks.length===requestsAtLimit+1,'stop on first quota signal');
   await action('stopNote',{id:stored.notes[0].id});
   check(stored.notes[0].state==='stopped','cancel a queued request');
+  await action('zaiKey',{text:'DEMO_'+'6'.repeat(21)});
+  check(state().ai.hasZaiKey&&!state().ai.backup&&!state().ai.usingZai&&state().retry,'backup requires explicit consent');
+  await action('zaiBackup',{value:true});
+  check(state().ai.usingZai&&!state().retry&&state().ai.ocRetry&&!state().ai.zaiRetry,'independent cooldowns');
+  const a=asks.length;
+  await action('write',{id:stored.notes[0].id});
+  check(stored.notes[0].model==='GLM-4.7-Flash'&&stored.notes[0].state==='draft'&&asks.length===a+1,'reserve for written answer');
+  await action('solve',{question:{...q,body:'Картинка с примером',image:'data:image/png;base64,AA=='}});
+  check(asks.at(-1).model==='glm-4.6v-flash'&&state().drafts[0].displayAnswer==='4'&&!state().drafts[0].agreed&&!state().drafts[0].canFill,'reserve vision and no automatic fill');
+  check(!JSON.stringify(stored).includes('DEMO_')&&!JSON.stringify(events).includes('DEMO_'),'exclude backup key');
+  await action('checkAI');check(asks.length===a+2,'no primary check during cooldown');
+  await action('checkZai');check(asks.at(-1).model==='glm-4.7-flash'&&state().ai.zaiAttempts===3,'reserve connection test and counts');
+  clockOffset+=7*3600000;
+  await action('solve',{question:{...q,body:'Сложите единицу и тройку'}});
+  check(asks.at(-2).model==='mimo-v2.6-flash-free'&&asks.at(-1).model==='glm-4.7-flash'&&state().drafts[0].answers.length===1,'first failure then one reserve call');
+  backupIssue='limit';
+  await action('solve',{question:{...q,body:'Ещё один пример'}});
+  check(state().retry&&state().ai.zaiRetry&&stored.zaiCooldown>TestClock.now()+13*60000&&stored.zaiCooldown<=TestClock.now()+15*60000,'independent limit on both providers');
+  backupIssue='';willLimit=false;clockOffset+=7*3600000;
+  for (const reason of ['price','auth','invalid']){
+    const start=asks.length;primaryIssue=reason;
+    await action('solve',{question:{...q,body:'Проверяем '+reason}});
+    check(asks.length>start&&asks.slice(start).every(x=>!x.model.startsWith('glm-')),'avoid fallback for '+reason);
+  }
+  primaryIssue='';
+  await action('aiProvider',{text:'zai'});
+  await action('solve',{question:{...q,body:'Обычное сложение'}});
+  check(asks.at(-1).model==='glm-4.7-flash'&&state().ai.usingZai&&!state().ai.backup,'direct service');
+  await action('forgetZai');
+  check(!state().ai.hasZaiKey&&state().ai.provider==='disabled'&&state().ai.hasKey,'delete one key without losing the other');
   await action('forgetKey');check(!state().ai.hasKey&&state().ai.provider==='disabled','forget');
   console.log('Android OK',passed);
 }

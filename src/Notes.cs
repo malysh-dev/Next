@@ -18,7 +18,7 @@ namespace Cdz {
     public List<SourceLink> links=new List<SourceLink>();
     public string supplement="", picture="", diagram="";
     public bool maySend;
-    public string book="", mark="";
+    public string book="",bookOrigin="",mark="";
   }
 
   public class Agenda {
@@ -88,13 +88,16 @@ namespace Cdz {
       }catch{}
       return new Agenda();
     }
-    static Note Prepared(Agenda library,Note current){
+    static Note Prepared(Agenda library,Note current,Bookshelf shelf=null){
+      if(shelf!=null)shelf.Bind(current);
       if(current.manual||current.requested||current.maySend||!String.IsNullOrEmpty(current.picture)||!String.IsNullOrEmpty(current.supplement))return current;
       bool addDiagram=current.state=="ready"&&String.IsNullOrEmpty(current.condition)&&String.IsNullOrEmpty(current.diagram);
       if(!addDiagram&&(!String.IsNullOrEmpty(current.answer)||!(current.state=="new"||current.state=="waiting"||current.state=="needs")))return current;
       var saved=library.notes.Find(n=>n.id==current.id&&n.url==current.url&&n.due==current.due&&n.subject==current.subject&&
         n.state=="ready"&&!String.IsNullOrWhiteSpace(n.answer)&&!n.manual);
       if(saved==null)return current;
+      if(shelf!=null&&shelf.configured&&current.book!=saved.book&&
+        (Books.Parse(current.task,current.book).Any||Bookshelf.Sourced(saved)))return current;
       if(addDiagram){
         if(current.answer==saved.answer&&!String.IsNullOrEmpty(saved.diagram)&&!String.IsNullOrEmpty(saved.condition)&&
            current.links.Select(x=>x.url).SequenceEqual(saved.links.Select(x=>x.url))){
@@ -106,12 +109,13 @@ namespace Cdz {
       merged.task=current.task;merged.stale=current.stale;merged.done=current.done;
       merged.requested=merged.queued=merged.maySend=false;
       merged.picture=merged.supplement=merged.reason="";
+      if(shelf!=null)shelf.Bind(merged);
       return merged;
     }
     public static void Restore(Cache data,Agenda library){
       foreach(var row in library.notes){
         row.id=Id(row.url,row.due,row.task);
-        row.book=Books.Identify(row.subject);
+        if(String.IsNullOrEmpty(row.book))row.book=Books.Identify(row.subject);
         row.stale=true;
       }
       if(!data.imported&&library.notes.Count+library.items.Count>0){
@@ -134,10 +138,10 @@ namespace Cdz {
       for(int i=0;i<data.notes.Count;i++){
         var row=data.notes[i];
         if(row.state=="loading")row.state=row.queued?"waiting":"new";
-        data.notes[i]=Prepared(library,row);
+        data.notes[i]=Prepared(library,row,data.shelf);
       }
     }
-    public static List<Note> Merge(List<Note> previous,IEnumerable<Card> cards,Agenda library,bool partial,DateTime today) {
+    public static List<Note> Merge(List<Note> previous,IEnumerable<Card> cards,Agenda library,bool partial,DateTime today,Bookshelf shelf=null) {
       var rows=new List<Note>();var present=new HashSet<string>();
       foreach(var c in cards) {
         present.Add(c.url);
@@ -151,7 +155,7 @@ namespace Cdz {
           }
         }
         if(old!=null) {old.stale=false;old.task=row.task;row=old;}
-        rows.Add(Prepared(library,row));
+        rows.Add(Prepared(library,row,shelf));
       }
       foreach(var existing in previous){
         if(rows.Any(n=>n.id==existing.id))continue;
@@ -163,7 +167,9 @@ namespace Cdz {
     }
 
     public static bool NeedsMaterial(string t){
-      return Regex.IsMatch(t,@"записан\w*\s+в\s+тетрад|во?\s+вложени|прикрепл|по\s+(?:рисунк|фото|картинк|образц)|\bфайл\w*|на лист(?:е|ке|очк\w*)|из (?:рабочей )?тетради|см\.\s*тетрад|из\s+произведени\w*|цитат\w*|выпис\w* из|по (?:данному|прочитанному|предложенному) тексту|(?:смотреть|посмотри\w*|после просмотра)\s+видео",I);
+      if(Regex.IsMatch(t,@"записан\w*\s+в\s+тетрад|во?\s+вложени|прикрепл|по\s+(?:фото|картинк|образц)|\bфайл\w*|на лист(?:е|ке|очк\w*)|из (?:рабочей )?тетради|см\.\s*тетрад|из\s+произведени\w*|цитат\w*|(?:смотреть|посмотри\w*|после просмотра)\s+видео",I))return true;
+      if(Regex.IsMatch(t,@"(?:упр(?:ажнени[яеи])?\.?|№|задани[яе]|задач[иауы]?)\s*№?\s*\d",I))return false;
+      return Regex.IsMatch(t,@"по\s+рисунк|выпис\w*\s+из|по (?:данному|прочитанному|предложенному) тексту",I);
     }
     public static bool Private(string t){
       return Regex.IsMatch(t,@"(?:https?://|www\.|[\w.%-]+@|телефон|адрес|соцсети|фио|почт[ау]|телеграм|(?:учител|классн\w* руководител|преподавател)\w*\s*\:|[А-ЯЁ][а-яё]{2,}\s+[А-ЯЁ][а-яё]+(?:ович|евич|овна|евна)\b|\b\d{9,}\b|\b\d{1,2}\s*[А-ЯЁ]\s+класс)",RegexOptions.IgnoreCase);

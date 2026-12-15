@@ -10,7 +10,8 @@ using System.Security.Cryptography;
 namespace Cdz {
   // A release can identify a newer version and two hashes, never a URL, command or path.
   public sealed class UpdatePackage {
-    public const string Root="https://github.com/malysh-dev/CDZ/releases/";
+    const string ReleasePath="/malysh-dev/Next/releases/";
+    public const string Root="https://github.com"+ReleasePath;
     public const string Feed=Root+"latest/download/CDZ-Update.txt";
     const string Pattern=@"\ACDZ Update 1\nversion=([1-9][0-9]{0,2}\.(?:0|[1-9][0-9]?)\.(?:0|[1-9][0-9]?))\nwindows=([1-9][0-9]{0,8}) ([a-f0-9]{64})\nandroid=([1-9][0-9]{0,8}) ([a-f0-9]{64})\nsignature=([A-Za-z0-9+/]{512})\n\z";
     public readonly string version,hash;
@@ -53,7 +54,7 @@ namespace Cdz {
     internal static bool Allowed(Uri u){
       if(u==null||!u.IsAbsoluteUri||u.Scheme!="https"||!u.IsDefaultPort||u.UserInfo!=""||u.Fragment!="")return false;
       switch(u.Host){
-        case "github.com":return u.AbsolutePath.StartsWith("/malysh-dev/CDZ/releases/",StringComparison.Ordinal);
+        case "github.com":return u.AbsolutePath.StartsWith(ReleasePath,StringComparison.Ordinal);
         case "release-assets.githubusercontent.com":
         case "objects.githubusercontent.com":
         case "github-releases.githubusercontent.com":return true;

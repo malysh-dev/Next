@@ -18,12 +18,14 @@ static class UpdateChecks {
     string folder=Path.GetFullPath(args[0]);
     var bytes=File.ReadAllBytes(Path.Combine(folder,"CDZ-Update.txt"));
     var release=UpdatePackage.Read(bytes);
-    var old=new Version(3,2,1,0);
+    var old=new Version(3,3,0,0);
     var current=new Version(release.version+".0");
     Expect(release.Newer(old)&&!release.Newer(current)&&!release.Newer(new Version(999,99,99)),"refuse same version and downgrade");
-    Expect(release.Address=="https://github.com/malysh-dev/CDZ/releases/download/v"+release.version+"/CDZ-Setup.exe","fixed official installer URL");
-    Expect(UpdatePackage.Allowed(new Uri(UpdatePackage.Feed))&&UpdatePackage.Allowed(new Uri("https://release-assets.githubusercontent.com/asset")),"GitHub and asset CDN");
-    foreach(string address in new[]{"http://github.com/malysh-dev/CDZ/releases/","https://github.com.invalid/","https://github.com/elsewhere/releases/","https://user@github.com/malysh-dev/CDZ/releases/a","https://github.com:9090/malysh-dev/CDZ/releases/file","file:///example"}){
+    Expect(release.Address=="https://github.com/malysh-dev/Next/releases/download/v"+release.version+"/CDZ-Setup.exe","fixed official installer URL");
+    Expect(UpdatePackage.Feed=="https://github.com/malysh-dev/Next/releases/latest/download/CDZ-Update.txt","Next release feed");
+    Expect(UpdatePackage.Allowed(new Uri(UpdatePackage.Feed))&&UpdatePackage.Allowed(new Uri(release.Address))&&UpdatePackage.Allowed(new Uri("https://release-assets.githubusercontent.com/asset")),"GitHub and asset CDN");
+    Expect(!UpdatePackage.Allowed(new Uri("https://github.com/malysh-dev/CDZ/releases/latest/download/CDZ-Update.txt")),"do not trust the retired repository name");
+    foreach(string address in new[]{"http://github.com/malysh-dev/Next/releases/","https://github.com.invalid/","https://github.com/elsewhere/releases/","https://user@github.com/malysh-dev/Next/releases/a","https://github.com:9090/malysh-dev/Next/releases/file","file:///example"}){
       Expect(!UpdatePackage.Allowed(new Uri(address)),"reject non-release redirect");
     }
     Expect(Reject(()=>UpdatePackage.Read(new byte[4096])),"reject oversized update data");

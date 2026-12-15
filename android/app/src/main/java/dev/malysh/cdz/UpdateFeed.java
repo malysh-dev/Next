@@ -12,7 +12,8 @@ import javax.net.ssl.HttpsURLConnection;
 
 // The only channel is the latest public release. The signed contents are not executable instructions.
 final class UpdateFeed {
-    static final String ROOT="https://github.com/malysh-dev/CDZ/releases/";
+    private static final String RELEASE_PATH="/malysh-dev/Next/releases/";
+    static final String ROOT="https://github.com"+RELEASE_PATH;
     static final String ADDRESS=ROOT+"latest/download/CDZ-Update.txt";
     private static final Pattern FORMAT=Pattern.compile("\\ACDZ Update 1\\nversion=([1-9][0-9]{0,2}\\.(?:0|[1-9][0-9]?)\\.(?:0|[1-9][0-9]?))\\nwindows=([1-9][0-9]{0,8}) ([a-f0-9]{64})\\nandroid=([1-9][0-9]{0,8}) ([a-f0-9]{64})\\nsignature=([A-Za-z0-9+/]{512})\\n\\z");
     final int code,size;
@@ -51,7 +52,7 @@ final class UpdateFeed {
     static boolean allowed(URL u){
         if(!u.getProtocol().equals("https")||u.getUserInfo()!=null||u.getRef()!=null||u.getPort()!=-1&&u.getPort()!=443)return false;
         switch(u.getHost()){
-            case "github.com":return u.getPath().startsWith("/malysh-dev/CDZ/releases/")&&!u.getPath().contains("/../");
+            case "github.com":return u.getPath().startsWith(RELEASE_PATH)&&!u.getPath().contains("/../");
             case "release-assets.githubusercontent.com":
             case "objects.githubusercontent.com":
             case "github-releases.githubusercontent.com":return true;

@@ -56,7 +56,9 @@ function Install-CdzOnRunner([string]$Path) {
 }
 # Bootstrap with the last release labelled ЦДЗ.
 $initial=Join-Path $env:RUNNER_TEMP 'CDZ-Setup-3.2.1.exe'
-$origin='https://github.com/malysh-dev/CDZ/releases/download/v3.2.1/CDZ-Setup.exe'
+# Follow the same repository during a rename. Forks use the canonical project.
+$sourceRepo=if($env:GITHUB_REPOSITORY_ID -eq '1497027896'){$env:GITHUB_REPOSITORY}else{'malysh-dev/Next'}
+$origin="https://github.com/$sourceRepo/releases/download/v3.2.1/CDZ-Setup.exe"
 & curl.exe -q -fsSL --proto '=https' --proto-redir '=https' --retry 2 --connect-timeout 25 --max-time 180 -o $initial $origin
 if($LASTEXITCODE -or (Get-FileHash -LiteralPath $initial).Hash -ne 'b44bae842f11ee05d33115de21df5e6b70abae2470fb20c58b9cf21ceaf33797'){throw 'Check the original public setup'}
 Install-CdzOnRunner $initial

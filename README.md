@@ -5,11 +5,11 @@
 <h1 align="center">Next</h1>
 <p align="center">Домашние задания из МЭШ на Windows и Android</p>
 <p align="center">
-  <a href="https://github.com/malysh-dev/CDZ/releases/latest/download/CDZ-Setup.exe"><strong>Скачать для Windows · EXE</strong></a>
+  <a href="https://github.com/malysh-dev/Next/releases/latest/download/CDZ-Setup.exe"><strong>Скачать для Windows · EXE</strong></a>
   &nbsp; · &nbsp;
-  <a href="https://github.com/malysh-dev/CDZ/releases/latest/download/CDZ-Android.apk"><strong>Скачать для Android · APK</strong></a>
+  <a href="https://github.com/malysh-dev/Next/releases/latest/download/CDZ-Android.apk"><strong>Скачать для Android · APK</strong></a>
   &nbsp; · &nbsp;
-  <a href="https://github.com/malysh-dev/CDZ/releases/latest">Что нового</a>
+  <a href="https://github.com/malysh-dev/Next/releases/latest">Что нового</a>
 </p>
 
 [![Next на Windows в тёмной теме с белым акцентом и на телефоне в светлой теме](docs/overview.png)](docs/overview.png)
@@ -22,7 +22,7 @@ Next значит «следующий». После школы приложен
 
 ## Первый запуск
 
-**Уже пользуетесь ЦДЗ?** С версии 3.3 приложение называется Next. Обновите его поверх старой версии, чтобы сохранить задания и настройки. В названиях файлов и адресе GitHub осталось `CDZ`, чтобы работали прежние ссылки и автообновление.
+**Уже пользуетесь ЦДЗ или Next?** Если у вас версия 3.3.0 или более ранняя, один раз установите свежую версию поверх старой. Задания, учебники и настройки сохранятся. В названиях файлов осталось `CDZ` для совместимости.
 
 | Windows 10 и 11 · x64 | Android 8 и новее |
 | --- | --- |
@@ -36,9 +36,9 @@ Next значит «следующий». После школы приложен
 
 ## Автообновление
 
-Если установлена версия 3.1 или старше, один раз скачайте новую версию по ссылке вверху страницы. Устанавливайте поверх старой. Задания, учебники и оформление сохранятся.
+С версии **3.3.1** Next проверяет обновления по [новому адресу](https://github.com/malysh-dev/Next/releases/latest). Если старая версия выдаёт ошибку при проверке, скачайте [установщик для Windows](https://github.com/malysh-dev/Next/releases/latest/download/CDZ-Setup.exe) или [APK для Android](https://github.com/malysh-dev/Next/releases/latest/download/CDZ-Android.apk) и установите поверх старой версии.
 
-Начиная с 3.2 приложение само проверяет новые выпуски на GitHub. В **Настройки → Основные → Автообновление** можно выключить автоматическую загрузку. Кнопка **Проверить сейчас** работает и при выключенном переключателе.
+В разделе **Настройки → Основные → Автообновление** можно выключить автоматическую загрузку. Кнопка **Проверить сейчас** работает и при выключенном переключателе.
 
 - **Windows** устанавливает обновление при закрытии или после двух минут простоя в трее, если это не помешает работе. Чтобы обновиться сразу, нажмите **Установить сейчас**. Автозапуск Windows включать не нужно.
 - **Android** сверяет версию при открытии и периодически в фоне. Если появится кнопка **Разрешить**, откройте с её помощью системные настройки и разрешите установку из Next. На Android 12 и новее система может установить обновление в фоне. На старых устройствах установку нужно подтвердить.
@@ -111,7 +111,7 @@ Next ищет условия по открытым указателям [Budu5](
 <details>
 <summary><strong>Системные требования и проверка файлов</strong></summary>
 
-На Windows нужны .NET Framework 4.8 и [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Установщик без цифровой подписи издателя, поэтому Windows может показать предупреждение. Чтобы сверить файл с [SHA256SUMS.txt](https://github.com/malysh-dev/CDZ/releases/latest/download/SHA256SUMS.txt), откройте PowerShell в папке загрузки и выполните `Get-FileHash .\CDZ-Setup.exe`.
+На Windows нужны .NET Framework 4.8 и [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Установщик без цифровой подписи издателя, поэтому Windows может показать предупреждение. Чтобы сверить файл с [SHA256SUMS.txt](https://github.com/malysh-dev/Next/releases/latest/download/SHA256SUMS.txt), откройте PowerShell в папке загрузки и выполните `Get-FileHash .\CDZ-Setup.exe`.
 
 На Android для всех функций нужен актуальный Android System WebView или Chrome. Время доставки уведомлений может зависеть от энергосбережения.
 
@@ -119,6 +119,6 @@ Next ищет условия по открытым указателям [Budu5](
 
 ---
 
-[Приватность и сетевые запросы](docs/PRIVACY.md) · [Сборка и тесты](docs/BUILD.md) · [Все версии](https://github.com/malysh-dev/CDZ/releases)
+[Приватность и сетевые запросы](docs/PRIVACY.md) · [Сборка и тесты](docs/BUILD.md) · [Все версии](https://github.com/malysh-dev/Next/releases)
 
 Next — независимое приложение. Разметка МЭШ и доступность внешних сервисов могут меняться. На снимках показаны вымышленные задания.

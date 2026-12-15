@@ -41,9 +41,12 @@ public final class UpdateFeedTest {
             }else manifest=Files.readAllBytes(new File(args[0]).toPath());
         }
         UpdateFeed release=UpdateFeed.verify(manifest,key);
-        require(release.code>30100&&release.address().equals("https://github.com/malysh-dev/CDZ/releases/download/v"+release.version+"/CDZ-Android.apk"));
+        require(release.code>30100&&release.address().equals("https://github.com/malysh-dev/Next/releases/download/v"+release.version+"/CDZ-Android.apk"));
+        require(UpdateFeed.ADDRESS.equals("https://github.com/malysh-dev/Next/releases/latest/download/CDZ-Update.txt"));
+        require(UpdateFeed.allowed(new URL(UpdateFeed.ADDRESS)));
         require(UpdateFeed.allowed(new URL(release.address())));
-        for(String bad:new String[]{"https://example.com","http://github.com/malysh-dev/CDZ/releases/a","https://github.com/elsewhere/releases/","https://github.com:123/malysh-dev/CDZ/releases/","https://a@github.com/malysh-dev/CDZ/releases/","file:///example"}){
+        require(!UpdateFeed.allowed(new URL("https://github.com/malysh-dev/CDZ/releases/latest/download/CDZ-Update.txt")));
+        for(String bad:new String[]{"https://example.com","http://github.com/malysh-dev/Next/releases/a","https://github.com/elsewhere/releases/","https://github.com:123/malysh-dev/Next/releases/","https://a@github.com/malysh-dev/Next/releases/","file:///example"}){
             require(!UpdateFeed.allowed(new URL(bad)));
         }
         reject(new byte[0],key);reject(new byte[2500],key);

@@ -103,12 +103,11 @@ namespace Cdz {
       var b=For(row.subject,row.task);
       if(b==null)return "";
       var r=Books.Parse(row.task,b.code);
-      if((r.page==0&&r.paragraph==0&&r.numbers.Count==0)||r.numbers.Count>8)return "";
+      if((r.page==0&&r.paragraph==0&&r.numbers.Count==0)||r.numbers.Count>8||r.sections.Count>0&&r.problem!="")return "";
       var book=Books.All.FirstOrDefault(x=>x.code==b.code);
       string name=book!=null?book.subject:b.subject;
       if(Key(name)==Course)name="Математика";
-      return name+" "+grade+" класс "+b.author+" учебник "+b.year+(r.page>0?" стр. "+r.page:"")+
-        (r.paragraph>0?" § "+r.paragraph:"")+(r.numbers.Count>0?" № "+String.Join(", ",r.numbers):"");
+      return name+" "+grade+" класс "+b.author+" учебник "+b.year+" "+r.Reference();
     }
   }
 }

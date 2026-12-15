@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Threading;
 using Cdz;
 using System.IO;
+using System.Net;
+using System.Threading.Tasks;
 
 static class Checks {
   static int n;
@@ -12,6 +14,8 @@ static class Checks {
     var today=new DateTime(2030,12,26);
     CheckPreferences();
     CheckShelf();
+    CheckPages();
+    CheckBookTimeout();
     CheckBackup();
     CheckNotes(args);
     Assert(Data.Due("27 декабря",today)==today.AddDays(1),"tomorrow");
@@ -123,6 +127,51 @@ static class Checks {
     Assert(restored.zaiBackup&&restored.zaiAttempts==2&&restored.ocAttempts==1&&restored.zaiCooldown>DateTime.UtcNow&&restored.cooldown<DateTime.UtcNow,"independent service clocks");
     cache.zaiKey="";cache.provider="zai";restored=Data.Restore(Data.Pack(cache));
     Assert(!restored.prepare&&!restored.zaiBackup,"no provider actions without key");
+  }
+  static void CheckBookTimeout(){
+    int calls=0;
+    var data=Books.RetryRead(()=>{
+      if(++calls==1)throw new WebException("test",WebExceptionStatus.Timeout);
+      return Task.FromResult(new byte[]{1});
+    },CancellationToken.None).GetAwaiter().GetResult();
+    Assert(calls==2&&data[0]==1,"one retry after a book timeout");
+    foreach(var status in new[]{WebExceptionStatus.Timeout,WebExceptionStatus.ProtocolError,WebExceptionStatus.TrustFailure}){
+      calls=0;
+      try{
+        Books.RetryRead(()=>{calls++;throw new WebException("test",status);},CancellationToken.None).GetAwaiter().GetResult();
+        throw new Exception("failure should be reported");
+      }catch(WebException e){Assert(e.Status==status&&calls==(status==WebExceptionStatus.Timeout?2:1),"bounded read attempts");}
+    }
+    using(var stop=new CancellationTokenSource()){
+      calls=0;
+      try{
+        Books.RetryRead(()=>{calls++;stop.Cancel();throw new WebException("test",WebExceptionStatus.RequestCanceled);},stop.Token).GetAwaiter().GetResult();
+        throw new Exception("retry after cancellation");
+      }catch(OperationCanceledException){Assert(calls==1,"cancel stops retry");}
+    }
+  }
+  static void CheckPages(){
+    var before=Books.Parse("Стр 24 №81б стр25 №83","math");
+    Assert(before.problem==""&&before.sections.Count==2&&before.numbers.SequenceEqual(new[]{81,83}),"page lists remain separate");
+    Assert(before.Reference()=="стр. 24 № 81б, стр. 25 № 83","subpart and its page");
+    var after=Books.Parse("№81(б) (стр. 24), №83 (с. 25)","math");
+    Assert(after.problem==""&&after.Reference()==before.Reference(),"trailing page references");
+    var ranges=Books.Parse("с. 24 № 81б, 82; стр. 25 № 83–85","math");
+    Assert(ranges.problem==""&&ranges.Reference()=="стр. 24 № 81б, 82, стр. 25 № 83, 84, 85","ranges on a second page");
+    var history=Books.Parse("стр. 31 вопросы 1, 2, стр. 32 вопрос 1","b355");
+    Assert(history.problem==""&&history.sections.Count==2&&history.sections[1].numbers.Single()==1,"repeated numbering on different pages");
+    var mixed=Books.Parse("Стр. 24 № 81 устно, стр. 25 № 83 письменно","math");
+    Assert(mixed.problem==""&&mixed.Reference()=="стр. 25 № 83","only written page");
+    foreach(var task in new[]{"стр. 24 № 1–7 стр. 25 № 8, 9","Стр. 24 № 1 стр. 25","стр. 0 № 7",
+        "Стр. 24 № 1 стр. 25 № 2 из сборника","№ 1 стр. 24 № 2 стр. 25 № 3","стр. 24 № 1, стр. 25 № 2 Мерзляк"}){
+      Assert(Books.Parse(task,"math").problem!="","reject incomplete, ambiguous or mismatched pages");
+    }
+    var shelf=Bookshelf.Validate(new Bookshelf{grade=8,picks=new List<BookPick>{new BookPick{subject="Алгебра",code="math"}}});
+    string query=shelf.Query(new Note{subject="Алгебра",task="Решить стр 24 №81б стр25 №83, записать в тетрадь"});
+    Assert(query.EndsWith(before.Reference())&&!query.Contains("записать"),"search includes each page, excludes comments");
+    Assert(Books.Parse("Выполнить № 9(в) на стр. 40","math").Reference()=="стр. 40 № 9в","bracketed subpart");
+    Assert(Books.Parse("№ 9(а, в), 10б, г, 12","math").Reference()=="№ 9(а, в), 10(б, г), 12","several selected subparts");
+    Assert(Books.Parse("Стр 24 № 81 и 82 в тетрадь","math").Reference()=="стр. 24 № 81, 82","preposition is not a subpart");
   }
   static void CheckShelf(){
     var algebra=new BookPick{subject="Алгебра",code="b154",author="ignored"};

@@ -40,7 +40,7 @@ namespace Cdz {
       request.ReadWriteTimeout=request.Timeout=body==null?18000:140000;
       request.AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate;
       request.Accept=zai&&body==null?"text/markdown, text/plain":"application/json";
-      request.UserAgent="CdzDesk/3.1 (Windows)";
+      request.UserAgent="CdzDesk/3.2 (Windows)";
       using(cancel.Register(request.Abort)){
         if(body!=null){
           request.Method="POST";

@@ -16,8 +16,16 @@ namespace Cdz {
   public class BookRef {
     public int paragraph,page;
     public List<int> numbers=new List<int>();
+    public readonly Dictionary<int,string> parts=new Dictionary<int,string>();
+    public readonly List<BookRef> sections=new List<BookRef>();
     public string problem="";
-    public bool Any {get{return paragraph!=0||page!=0||numbers.Count>0||problem!="";}}
+    public bool Any {get{return sections.Count>0||paragraph!=0||page!=0||numbers.Count>0||problem!="";}}
+    public string Number(int n){return n.ToString()+(parts.ContainsKey(n)?parts[n]:"");}
+    public string Reference(){
+      if(sections.Count>0)return String.Join(", ",sections.Select(s=>s.Reference()));
+      return ((page>0?" стр. "+page:"")+(paragraph>0?" § "+paragraph:"")+
+        (numbers.Count>0?" № "+String.Join(", ",numbers.Select(Number)):"")).Trim();
+    }
   }
   public class Extract {
     public string text="",problem="",diagram="";
@@ -52,11 +60,52 @@ namespace Cdz {
       return "";
     }
     const string NumberList=@"(\d{1,4}(?:(?:\s*(?:[,;–—-]|\bи\b)\s*(?:№\s*)?|\s+№\s*)\d{1,4})*)";
+    const string PageMark=@"(?<![\p{L}\d_])с(?:тр(?:аниц[аеуы])?)?\.?\s*(\d{1,3})(?![\p{L}\d_])";
+    const string PartMark=@"(?<!\d)(\d{1,4})(?:\s*\(\s*([а-яё](?:\s*,\s*[а-яё]){0,7})\s*\)|([а-яё](?:\s*,\s*[а-яё](?=[,;.)]|$)){0,7})\)?(?![а-яё\d])|\s+([абвгдежз])(?=[),;.]|$)\)?)";
+    static bool HasNumber(string s){
+      return Regex.IsMatch(s,@"(?:№+|\b(?:номера?|упр(?:ажнени[яе])?|задани[яе]|задач[иауы]?|вопрос[аы]?|решить|решите|ex(?:ercise)?|письменно)\s*[.:]?|^\s*[,:\-–]?)\s*№?\s*\d");
+    }
     public static BookRef Parse(string task,string book){
       string t=Notes.Clean(task).ToLowerInvariant().Replace('ё','е');
+      var pages=Regex.Matches(t,PageMark).Cast<Match>().ToArray();
+      if(pages.Length<2)return ParsePage(task,t,book);
+      var all=new BookRef();
+      if(pages.Length>8){all.problem="В одном разборе можно использовать до восьми страниц.";return all;}
+      // Some teachers put the page before its exercise list, others after it.
+      bool trailing=HasNumber(t.Substring(0,pages[0].Index));
+      var last=pages.Last();
+      if(trailing&&HasNumber(t.Substring(last.Index+last.Length))){
+        all.problem="Уточните, к какой странице относится каждый номер.";return all;
+      }
+      bool byPage=All.Any(b=>b.code==book&&b.kind=="page");
+      int total=0;
+      for(int i=0;i<pages.Length;i++){
+        int start=i==0?0:trailing?pages[i-1].Index+pages[i-1].Length:pages[i].Index;
+        int end=i==pages.Length-1?t.Length:trailing?pages[i].Index+pages[i].Length:pages[i+1].Index;
+        string part=t.Substring(start,end-start).Trim();
+        if(part.Contains("устн")&&!part.Contains("письмен"))continue;
+        var s=ParsePage(task,part,book);
+        if(s.problem!=""&&book!=""){all.problem=s.problem;return all;}
+        if(s.page==0||(!byPage&&book!=""&&s.numbers.Count==0)){
+          all.problem="Уточните номера на каждой странице.";return all;
+        }
+        total+=Math.Max(1,s.numbers.Count);
+        if(total>8){all.problem="В одном разборе можно использовать до восьми номеров.";return all;}
+        all.sections.Add(s);
+        all.numbers.AddRange(s.numbers);
+      }
+      if(all.sections.Count==0)all.problem="Уточните номера для письменной части.";
+      else all.page=all.sections[0].page;
+      return all;
+    }
+    static BookRef ParsePage(string task,string t,string book){
       var info=new BookRef();
-      var page=Regex.Match(t,@"(?:^|\s)(?:с(?:тр(?:аниц[аеуы])?)?\.?)\s*(\d{1,3})\b");
-      if(page.Success){info.page=Int32.Parse(page.Groups[1].Value);t=t.Replace(page.Value," ").Trim();}
+      var page=Regex.Match(t,PageMark);
+      if(page.Success){
+        info.page=Int32.Parse(page.Groups[1].Value);
+        if(info.page==0){info.problem="Уточните страницу учебника.";return info;}
+        t=t.Remove(page.Index,page.Length).Insert(page.Index," ").Trim();
+      }
       var para=Regex.Match(t,@"(?:параграф(?:а|у)?|§)\s*\.?\s*(\d{1,3})\b");
       if(para.Success){info.paragraph=Int32.Parse(para.Groups[1].Value);t=t.Replace(para.Value," ").Trim();}
       // Oral and written questions are often listed in two separate clauses.
@@ -66,6 +115,14 @@ namespace Cdz {
         t=String.Join(" ",chunks.Where(x=>!x.Contains("устно")&&x.Contains("письмен")));
         if(String.IsNullOrWhiteSpace(t)){info.problem="Уточните номера для письменной части.";return info;}
       }
+      t=Regex.Replace(t,PartMark,m=>{
+        int n=Int32.Parse(m.Groups[1].Value);
+        string part=m.Groups[2].Value+m.Groups[3].Value+m.Groups[4].Value;
+        if(info.parts.ContainsKey(n))part=info.parts[n]+part;
+        string letters=String.Join(", ",Regex.Matches(part,"[а-яё]").Cast<Match>().Select(c=>c.Value).Distinct());
+        info.parts[n]=letters.Length>1?"("+letters+")":letters;
+        return m.Groups[1].Value;
+      });
       var list=Regex.Matches(t,@"(?:№+|\b(?:номера?|упр(?:ажнени[яе])?|задани[яе]|задач[иауы]?|вопрос[аы]?|решить|решите|ex(?:ercise)?|письменно)\s*[\.:]?)\s*№?\s*"+NumberList);
       if(list.Count==0&&Regex.IsMatch(t,@"^\s*[,:\-–]?\s*\d"))list=Regex.Matches(t,@"^\s*[,:\-–]?\s*"+NumberList);
       foreach(Match m in list){
@@ -196,12 +253,27 @@ namespace Cdz {
       if(!ApprovedUrl(url)&&!All.Any(b=>b.index!=""&&url==Base+"/gdz/view/"+b.index))throw new InvalidDataException();
       return Encoding.UTF8.GetString(await Download(url,false,cancel).ConfigureAwait(false));
     }
-    static async Task<byte[]> Download(string url,bool diagram,CancellationToken cancel){
+    static Task<byte[]> Download(string url,bool diagram,CancellationToken cancel){
+      return RetryRead(()=>ReadOnce(url,diagram,cancel),cancel);
+    }
+    // Only public material GETs retry. A rejected request or an invalid page is final.
+    internal static async Task<byte[]> RetryRead(Func<Task<byte[]>> read,CancellationToken cancel){
+      cancel.ThrowIfCancellationRequested();
+      try{return await read().ConfigureAwait(false);}
+      catch(WebException e){
+        cancel.ThrowIfCancellationRequested();
+        if(e.Status!=WebExceptionStatus.Timeout&&e.Status!=WebExceptionStatus.RequestCanceled&&
+           e.Status!=WebExceptionStatus.ConnectionClosed&&e.Status!=WebExceptionStatus.ReceiveFailure)throw;
+      }
+      await Task.Delay(700,cancel).ConfigureAwait(false);
+      return await read().ConfigureAwait(false);
+    }
+    static async Task<byte[]> ReadOnce(string url,bool diagram,CancellationToken cancel){
       if(diagram&&!Diagrams.Allowed(url))throw new InvalidDataException();
       var req=WebRequest.CreateHttp(url);
       req.AllowAutoRedirect=false;
       req.AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate;
-      req.UserAgent="CdzDesk/3.1 (textbook lookup)";
+      req.UserAgent="CdzDesk/3.2 (textbook lookup)";
       req.Timeout=13000;
       using(var guard=CancellationTokenSource.CreateLinkedTokenSource(cancel)){
         guard.CancelAfter(15000);
@@ -226,7 +298,8 @@ namespace Cdz {
       if(spec.problem!=""){result.problem=spec.problem;return result;}
       if(b==null){result.problem="Выберите учебник для этого предмета или добавьте точное условие.";return result;}
       bool page=b.kind=="page";
-      if((!page&&spec.numbers.Count==0)||(page&&spec.page==0)||(b.code=="earth")!=(spec.paragraph>0)){
+      var sections=spec.sections.Count>0?spec.sections:new List<BookRef>{spec};
+      if(sections.Any(s=>(!page&&s.numbers.Count==0)||(page&&s.page==0)||(b.code=="earth")!=(s.paragraph>0))){
         result.problem="Чтобы найти точное условие, нужен текст или снимок задания.";return result;
       }
       try{
@@ -240,15 +313,17 @@ namespace Cdz {
           }
         }
         var images=new List<string>();
-        foreach(int n in page?new List<int>{spec.page}:spec.numbers){
+        foreach(var section in sections)
+        foreach(int n in page?new List<int>{section.page}:section.numbers){
           token.ThrowIfCancellationRequested();
-          string url=b.code=="earth"?GeoBase+spec.paragraph+"-"+n:FindUrl(b,index,n);
+          string url=b.code=="earth"?GeoBase+section.paragraph+"-"+n:FindUrl(b,index,n);
           if(!ApprovedUrl(url))throw new InvalidDataException();
-          string text=Exercise(b,await Get(url,token),n,spec.page,spec.paragraph,images,spec.numbers);
-          if(text==""||result.text.Length+text.Length>7800){
-            result.problem="Проверьте "+(page?"стр. ":"№ ")+n+". Условие, издание или рисунок не удалось сверить. Добавьте фото страницы.";return result;
+          string text=Exercise(b,await Get(url,token),n,section.page,section.paragraph,images,section.numbers);
+          string label=page?"С. "+n:(sections.Count>1?"С. "+section.page+" · ":"")+
+            (b.code=="earth"?"§ "+section.paragraph+" · ":"")+"№ "+section.Number(n);
+          if(text==""||result.text.Length+label.Length+text.Length+3>7800){
+            return new Extract{problem="Проверьте "+label+". Условие, издание или рисунок не удалось сверить. Добавьте фото страницы."};
           }
-          string label=page?"С. "+n:(b.code=="earth"?"§ "+spec.paragraph+" · ":"")+"№ "+n;
           result.text+=(result.text.Length>0?"\n\n":"")+label+"\n"+text;
           result.links.Add(new SourceLink{title=label,url=url});
         }
@@ -264,7 +339,7 @@ namespace Cdz {
            catch{token.ThrowIfCancellationRequested();result.problem="Рисунок не загрузился. Добавьте фото задания со страницы учебника.";}
         }
       }catch(OperationCanceledException){throw;}
-       catch(Exception){token.ThrowIfCancellationRequested();result.problem="Сайт с условием недоступен. Повторите позже или добавьте снимок.";}
+       catch(Exception){token.ThrowIfCancellationRequested();return new Extract{problem="Сайт с условием недоступен. Повторите позже или добавьте снимок."};}
       return result;
     }
   }

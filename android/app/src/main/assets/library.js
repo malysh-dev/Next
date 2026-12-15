@@ -102,12 +102,39 @@ const phoneLibrary=(()=>{
     if(!r||!r.page&&!r.para&&!r.numbers.length)return '';
     let name=books.find(b=>b.code===p.code)?.subject||p.subject;
     if(key(name)===course)name='Математика';
-    return name+' '+shelf.grade+' класс '+p.author+' учебник '+p.year+(r.page?' стр. '+r.page:'')+(r.para?' § '+r.para:'')+(r.numbers.length?' № '+r.numbers.join(', '):'');
+    const ref=section=>(section.page?' стр. '+section.page:'')+(section.para?' § '+section.para:'')+
+      (section.numbers.length?' № '+section.numbers.map(n=>numberLabel(section,n)).join(', '):'');
+    return name+' '+shelf.grade+' класс '+p.author+' учебник '+p.year+(r.sections||[r]).map(ref).join(',');
   }
   const problem=()=>{throw Error('material')};
+  const numberLabel=(section,n)=>String(n)+(section.parts?.[n]||'');
+  const pageMark=/(?<![а-яa-z0-9_])с(?:тр(?:аниц[аеуы])?)?\.?\s*(\d{1,3})(?![а-яa-z0-9_])/;
+  const hasNumber=s=>/(?:№+|(?:номера?|упр(?:ажнени[яе])?|задани[яе]|задач[иауы]?|вопрос[аы]?|решить|решите|ex(?:ercise)?|письменно)\s*[.:]?|^\s*[,:\-–]?)\s*№?\s*\d/.test(s);
   function parse(task,code,queryOnly=false){
-    let t=clean(task).toLowerCase();
-    const page=t.match(/(?:^|\s)с(?:тр(?:аниц[аеуы])?)?\.?\s*(\d{1,3})\b/);
+    const t=key(task),pages=[...t.matchAll(new RegExp(pageMark.source,'g'))];
+    if(pages.length<2)return parsePage(task,t,code,queryOnly);
+    if(pages.length>8)problem();
+    const last=pages[pages.length-1],trailing=hasNumber(t.slice(0,pages[0].index));
+    if(trailing&&hasNumber(t.slice(last.index+last[0].length)))problem();
+    const sections=[];
+    let total=0;
+    for(let i=0;i<pages.length;i++){
+      const start=i===0?0:trailing?pages[i-1].index+pages[i-1][0].length:pages[i].index;
+      const end=i===pages.length-1?t.length:trailing?pages[i].index+pages[i][0].length:pages[i+1].index;
+      const part=t.slice(start,end).trim();
+      if(part.includes('устн')&&!part.includes('письмен'))continue;
+      const s=parsePage(task,part,code,queryOnly);
+      if(!s?.page)problem();
+      total+=Math.max(1,s.numbers.length);
+      if(total>8)problem();
+      sections.push(s);
+    }
+    if(!sections.length)problem();
+    return {sections,numbers:sections.flatMap(x=>x.numbers),page:sections[0].page,para:0};
+  }
+  function parsePage(task,t,code,queryOnly){
+    const page=t.match(pageMark);
+    if(page&&!Number(page[1]))problem();
     const para=t.match(/(?:параграф(?:а|у)?|§)\s*\.?\s*(\d{1,3})\b/);
     if(page)t=t.replace(page[0],' ').trim();
     if(para)t=t.replace(para[0],' ').trim();
@@ -115,7 +142,12 @@ const phoneLibrary=(()=>{
       t=t.split(/[.;]|(?<=устно)\s*,?\s*|(?<=письменно)\s*,?\s*/).filter(x=>!x.includes('устно')&&x.includes('письмен')).join(' ');
       if(!t.trim())problem();
     }
-    const numbers=[];
+    const numbers=[],parts={};
+    t=t.replace(/(?<!\d)(\d{1,4})(?:\s*\(\s*([а-яё](?:\s*,\s*[а-яё]){0,7})\s*\)|([а-яё](?:\s*,\s*[а-яё](?=[,;.)]|$)){0,7})\)?(?![а-яё\d])|\s+([абвгдежз])(?=[),;.]|$)\)?)/g,(_,n,a,b,c)=>{
+      const letters=[...new Set(((parts[+n]||'')+(a||b||c)).match(/[а-яё]/g))].join(', ');
+      parts[+n]=letters.length>1?'('+letters+')':letters;
+      return n;
+    });
     const list=/(?:№+|(?:номера?|упр(?:ажнени[яе])?|задани[яе]|задач[иауы]?|вопрос[аы]?|решить|решите|ex(?:ercise)?|письменно)\s*[.:]?|^\s*[,:\-–]?)\s*№?\s*(\d{1,4}(?:\s*(?:[,;и№\-–—]|\s)\s*№?\s*\d{1,4})*)/gi;
     for(const entry of t.matchAll(list)){
       let prev=0;
@@ -134,10 +166,10 @@ const phoneLibrary=(()=>{
       if(!b||(b.kind==='page'?!page:!numbers.length)||(code==='earth')!==!!para)problem();
       if(code==='geo'&&/вопрос[а-я]*\s+(?:для|к|по|№|\d)/i.test(task))problem();
       if(/из сборника|дидактич|рабоч[а-яё]+ тетрад|(?:^|\s)р\.?\s?т\.?(?=\s|$)|карточк|вариант\s*\d|другой учебник|мордкович|разумеев|погорелов/i.test(task))problem();
-      for(const author of t.match(/макарычев|миндюк|бархударов|крючков|атанасян|бутузов|алексеев|николин|мерзляк|полонск|тростенцов|разумовск|ладыженск|рыбченков|торкунов|чубарьян|мединск|баранов/g)||[])
+      for(const author of key(task).match(/макарычев|миндюк|бархударов|крючков|атанасян|бутузов|алексеев|николин|мерзляк|полонск|тростенцов|разумовск|ладыженск|рыбченков|торкунов|чубарьян|мединск|баранов/g)||[])
         if(!key(b.author).includes(author))problem();
     }
-    return {numbers,page:Number(page?.[1]||0),para:Number(para?.[1]||0)};
+    return {numbers,parts,page:Number(page?.[1]||0),para:Number(para?.[1]||0)};
   }
   function plain(html){
     const value=html.replace(/<(?:script|style|noscript)\b[^>]*>[\s\S]*?<\/(?:script|style|noscript)>/gi,' ')
@@ -320,10 +352,11 @@ const phoneLibrary=(()=>{
     const index=b.code==='earth'?'':await fetch(base+'/gdz/view/'+b.index);
     const images=[],links=[],texts=[];
     if(b.code!=='earth'&&!/20(?:[01]\d|2[0-5])\s*[-–]\s*2026\s+год/.test(index))problem();
-    for(const n of b.kind==='page'?[ref.page]:ref.numbers){
-      const url=b.code==='earth'?geo+ref.para+'-'+n:find(b,index,n);
-      const label=b.kind==='page'?'С. '+n:(ref.para?'§ '+ref.para+' · ':'')+'№ '+n;
-      const body=exercise(b,await fetch(url),n,ref,images);
+    for(const section of ref.sections||[ref])for(const n of b.kind==='page'?[section.page]:section.numbers){
+      const url=b.code==='earth'?geo+section.para+'-'+n:find(b,index,n);
+      const label=b.kind==='page'?'С. '+n:(ref.sections?.length>1?'С. '+section.page+' · ':'')+
+        (section.para?'§ '+section.para+' · ':'')+'№ '+numberLabel(section,n);
+      const body=exercise(b,await fetch(url),n,section,images);
       texts.push(label+'\n'+body);links.push({title:label,url});
     }
     const text=texts.join('\n\n');if(text.length>7800)problem();

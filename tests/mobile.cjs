@@ -72,6 +72,29 @@ async function main(){
   assert.throws(()=>lib.parse('№ 1-12','math'));
   const books={grade:8,review:true,practice:true,picks:[{subject:'Алгебра',code:'b154'},{subject:'Всеобщая история',code:'b356'},{subject:'История России',code:'b355'},{subject:'Физика',year:'2025',author:'Автор примера'}]};
   const shelf=lib.selectBooks(books);
+  const pair='Стр 24 №81б стр25 №83',ordered=lib.parse(pair,'math');
+  check(ordered.sections.length===2&&ordered.sections[0].page===24&&ordered.sections[0].parts[81]==='б'&&ordered.sections[1].page===25&&ordered.numbers.join(',')==='81,83','pages and suffix');
+  check(lib.query({subject:'Алгебра',task:'№ 9(а, в), 10б, г, 12'},shelf).endsWith('№ 9(а, в), 10(б, г), 12'),'several lettered subparts');
+  const posted=lib.parse('№81(б) (стр. 24), №83 (с. 25)','math');
+  check(JSON.stringify(ordered)===JSON.stringify(posted),'page before and after each exercise');
+  check(lib.parse('с. 24 № 81б, 82; стр. 25 № 83–85','math').numbers.join(',')==='81,82,83,84,85','two pages with range');
+  check(lib.parse('стр. 31 вопросы 1, 2, стр. 32 вопрос 1','b355').numbers.join(',')==='1,2,1','question numbers can repeat across pages');
+  check(lib.parse('Стр. 24 № 81 устно, стр. 25 № 83 письменно','math').numbers.join(',')==='83','skip oral page');
+  check(lib.query({subject:'Алгебра',task:pair+', записать в тетрадь'},shelf).endsWith('стр. 24 № 81б, стр. 25 № 83'),'safe search for both pages');
+  for(const sample of ['стр. 24 № 1–7 стр. 25 № 8, 9','Стр. 24 № 1 стр. 25','стр. 0 № 7',
+      'Стр. 24 № 1 стр. 25 № 2 из сборника','№ 1 стр. 24 № 2 стр. 25 № 3','стр. 24 № 1, стр. 25 № 2 Мерзляк']){
+    assert.throws(()=>lib.parse(sample,'math'));passed++;
+  }
+  const bookTitle='<h1>Алгебра 8 класс. Макарычев, Миндюк</h1>';
+  const fakeBook=async address=>{
+    if(address.endsWith('/gdz/view/322'))return bookTitle+'2023-2026 год'+[81,83].map(n=>'<a href="/gdztask/view/'+n+'" title="Номер '+n+'">'+n+'</a>').join('');
+    const item=Number(address.split('/').pop());
+    return bookTitle+'<a href="/gdz/view/322">Книга</a>№'+item+' учебника 2023-2026 (стр. '+(item===81?24:25)+'):</b>'+
+      '<div data-audit-panel-participants=""><p>Только условие '+item+'</p></div><hr class="edition-element"><p>Ответ</p>';
+  };
+  const looked=await lib.lookup({task:pair,book:'math'},fakeBook);
+  check(looked.links.map(l=>l.title).join('/')==='С. 24 · № 81б/С. 25 · № 83'&&looked.text.includes('условие 83')&&!looked.text.includes('Ответ'),'verified references and no solutions');
+  await assert.rejects(lib.lookup({task:pair.replace('стр25','стр26'),book:'math'},fakeBook),/material/);passed++;
   check(shelf.review&&lib.forSubject(shelf,'Практикум по математике','22').code==='b154','default practice book follows algebra');
   check(!lib.forSubject(shelf,'История','Стр. 27')&&lib.forSubject(shelf,'История','Всеобщая история, стр. 27').code==='b356','history disambiguation');
   check(lib.query({subject:'Физика',task:'Стр. 44 № 8, запишите вывод'},shelf)==='Физика 8 класс Автор примера учебник 2025 стр. 44 № 8','author search without original text');

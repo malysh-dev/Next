@@ -46,23 +46,36 @@ function Test-CdzInstallation {
     if ((Get-ItemProperty -LiteralPath $uninstall).DisplayVersion+'.0' -ne (Get-Item -LiteralPath $app).VersionInfo.FileVersion) {throw 'Incorrect version'}
     Write-Output "Verified $($payload.Count) files, Windows registration and both shortcuts"
 }
-function Install-CdzOnRunner {
-    $p=Start-Process -FilePath $installer -ArgumentList ($quiet+@('/SP-','/TASKS=desktopicon',('/LOG="'+$Build+'\setup.log"'))) -WindowStyle Hidden -Wait -PassThru
+function Install-CdzOnRunner([string]$Path) {
+    $p=Start-Process -FilePath $Path -ArgumentList ($quiet+@('/SP-','/TASKS=desktopicon',('/LOG="'+$Build+'\setup.log"'))) -WindowStyle Hidden -Wait -PassThru
     if($p.ExitCode){throw "Setup returned $($p.ExitCode)"}
-    Test-CdzInstallation
 }
-Install-CdzOnRunner
+# Bootstrap with the public version that first shipped automatic updates.
+$initial=Join-Path $env:RUNNER_TEMP 'CDZ-Setup-3.2.0.exe'
+$origin='https://github.com/malysh-dev/CDZ/releases/download/v3.2.0/CDZ-Setup.exe'
+& curl.exe -q -fsSL --proto '=https' --proto-redir '=https' --retry 2 --connect-timeout 25 --max-time 180 -o $initial $origin
+if($LASTEXITCODE -or (Get-FileHash -LiteralPath $initial).Hash -ne '55bd3e450d354ba57bd55346a53a3b0052ab95db47b5e7406b7bba8a642cc159'){throw 'Check the original public setup'}
+Install-CdzOnRunner $initial
+if((Get-Item -LiteralPath $app).VersionInfo.FileVersion -ne '3.2.0.0'){throw 'Previous version missing'}
+Write-Output 'Verified installed public version 3.2.0'
 $null=New-Item -ItemType Directory -Path $profilePath
 'fixture' | Set-Content -LiteralPath $probe
 & (Join-Path $PSScriptRoot 'updates.ps1') -RunnerInstall
 Test-CdzInstallation
 if ((Get-Content -LiteralPath $probe -Raw).Trim() -ne 'fixture') {throw 'Upgrade changed the profile'}
-$remove=Join-Path $target 'unins000.exe'
-if (!(Test-Path -LiteralPath $remove)) {throw 'Missing uninstaller'}
-$p=Start-Process -FilePath $remove -ArgumentList $quiet -WindowStyle Hidden -PassThru -Wait
-if ($p.ExitCode) {throw "Uninstall returned $($p.ExitCode)"}
-foreach ($path in @($app,$uninstall,$programs,$desktop)) {
-    if (Test-Path -LiteralPath $path) {throw 'Uninstall did not remove the program'}
+Write-Output ("Verified upgrade from 3.2.0 to "+(Get-ItemProperty -LiteralPath $uninstall).DisplayVersion)
+function Uninstall-CdzOnRunner {
+    $remove=Join-Path $target 'unins000.exe'
+    if (!(Test-Path -LiteralPath $remove)) {throw 'Missing uninstaller'}
+    $p=Start-Process -FilePath $remove -ArgumentList $quiet -WindowStyle Hidden -PassThru -Wait
+    if ($p.ExitCode) {throw "Uninstall returned $($p.ExitCode)"}
+    foreach ($path in @($app,$uninstall,$programs,$desktop)) {
+        if (Test-Path -LiteralPath $path) {throw 'Uninstall did not remove the program'}
+    }
+    if ((Get-Content -LiteralPath $probe -Raw).Trim() -ne 'fixture') {throw 'Uninstall changed the profile'}
 }
-if ((Get-Content -LiteralPath $probe -Raw).Trim() -ne 'fixture') {throw 'Uninstall changed the profile'}
+Uninstall-CdzOnRunner
+Install-CdzOnRunner $installer
+Test-CdzInstallation
+Uninstall-CdzOnRunner
 Write-Output 'PASS Windows setup, upgrade and removal. User data retained.'

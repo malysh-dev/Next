@@ -53,7 +53,7 @@ final class Services {
         try{
             h.setConnectTimeout(16000);h.setReadTimeout(body==null?21000:130000);
             h.setInstanceFollowRedirects(false);h.setUseCaches(false);
-            h.setRequestProperty("User-Agent","CdzDesk/3.1 (Android)");
+            h.setRequestProperty("User-Agent","CdzDesk/3.2 (Android)");
             h.setRequestProperty("Accept",mime);
             if(body!=null){
                 if(!(ZAPI.equals(url)||(API+"/chat/completions").equals(url))||key==null||!key.matches(KEY))throw new Problem("invalid");
@@ -73,18 +73,26 @@ final class Services {
         }catch(SocketTimeoutException e){throw new Problem("timeout");}
         finally{h.disconnect();active=null;}
     }
+    private byte[] readPage(String url,String mime,int g)throws Exception{
+        try{return fetch(url,2500000,mime,null,null,g);}
+        catch(Problem e){
+            if(!"timeout".equals(e.code)||generation!=g)throw e;
+            Thread.sleep(700);
+            return fetch(url,2500000,mime,null,null,g);
+        }
+    }
     String page(String url,int g)throws Exception{
         if(url.matches(IMG)){
             boolean png=url.endsWith(".png");
             String type=png?"image/png":"image/jpeg";
-            byte[] raw=fetch(url,2500000,type,null,null,g);
+            byte[] raw=readPage(url,type,g);
             android.graphics.BitmapFactory.Options op=new android.graphics.BitmapFactory.Options();op.inJustDecodeBounds=true;
             android.graphics.BitmapFactory.decodeByteArray(raw,0,raw.length,op);
             if(op.outWidth<=0||op.outWidth>4096||op.outHeight<=0||op.outHeight>4096||op.outWidth*op.outHeight>8000000)throw new IOException();
             return "data:"+type+";base64,"+Base64.encodeToString(raw,Base64.NO_WRAP);
         }
         if(!source(url)&&!url.matches("https://budu5\\.com/gdz/view/(?:322|160|63|154|74|87|135|22|37|61|102|73|82|84|93|106|117|119|236|296|342|332|341|345|348|352|355|356|358|359|366|365|371|370)"))throw new IOException();
-        return new String(fetch(url,2500000,"text/html",null,null,g),StandardCharsets.UTF_8);
+        return new String(readPage(url,"text/html",g),StandardCharsets.UTF_8);
     }
     static boolean zero(Object value)throws Exception{
         if(value instanceof Number)return ((Number)value).doubleValue()==0;

@@ -5,14 +5,17 @@ const {Resvg}=require(require.resolve('@resvg/resvg-js',{paths:[__dirname,path.r
 const art=fs.readFileSync('scripts-art/mark.svg','utf8');
 const render=(svg,n)=>new Resvg(svg,{fitTo:{mode:'width',value:n}}).render().asPng();
 const write=(name,bytes)=>{fs.mkdirSync(path.dirname(name),{recursive:true});fs.writeFileSync(name,bytes)};
-const compact=art.replace('<g id="symbol">','<g id="symbol" transform="translate(-28 -28) scale(1.11)">');
+const symbolAt=(source,scale)=>source.replace('<g id="symbol">','<g id="symbol" transform="translate(60 60) scale('+scale+') translate(-60 -60)">');
+// Keep the calendar dot and both stems distinct in small taskbar and tray icons.
+const compact=symbolAt(art,1.103).replaceAll('url(#A)','#fff').replaceAll('url(#B)','#52edc9').replaceAll('url(#C)','#2bd7b8');
 write('ui/mark.png',render(art,144));
 write('docs/icon.png',render(art,384));
 // Full-height welcome panel at 3x the classic 164:314 wizard aspect ratio.
 const panel=fs.readFileSync('scripts-art/setup.svg','utf8').replace('<!-- icon -->',
-  '<g transform="translate(113 290) scale(.52)">'+art.slice(art.indexOf('<defs>'),art.indexOf('</svg>'))+'</g>');
+  '<g transform="translate(113 290) scale(2.21867)">'+art.slice(art.indexOf('<defs>'),art.indexOf('</svg>'))+'</g>');
 write('windows/wizard.png',render(panel,492));
-const fg=art.replace(/<g id="base">[\s\S]*?<\/g>/,'').replace('<g id="symbol">','<g id="symbol" transform="translate(66 66) scale(.742)">');
+// Fit the complete N inside Android's 66 dp safe circle on a 108 dp canvas.
+const fg=symbolAt(art.replace(/<g id="base">[\s\S]*?<\/g>/,''),.65);
 write('android/app/src/main/res/drawable-nodpi/ic_foreground.png',render(fg,432));
 write('android/app/src/main/res/drawable-nodpi/ic_launcher_flat.png',render(art,192));
 const sizes=[16,20,24,32,40,48,64,96,128,256];

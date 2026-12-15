@@ -110,7 +110,7 @@ const transfer=(()=>{
         if(!raw.startsWith(signature))throw Error();
         cipher=raw;$('choosePack').querySelector('span').textContent='Файл выбран · заменить';
         $('moveCode').focus();
-      }catch{status('Файл не удалось прочитать. Откройте сохранённый файл ЦДЗ.')}
+      }catch{status('Файл не удалось прочитать. Откройте файл с записями Next.')}
     };
     $('decryptPack').onclick=async()=>{
       clearIncoming();if(!cipher){status('Сначала выберите файл .cdz.');return}

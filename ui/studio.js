@@ -319,19 +319,19 @@ const studio=(()=>{
     const downloading=phase==='download',pending=phase==='available'||phase==='ready'||phase==='permission';
     const busy=downloading||phase==='checking'||phase==='installing';
     const percent=Math.max(0,Math.min(100,Number(u.percent)||0));
-    const hint=!supported?'Для автообновления установите ЦДЗ из официального выпуска.':
+    const hint=!supported?'Для автообновления установите Next из официального выпуска.':
       !active?'Проверить и установить новую версию можно вручную.':
       android?'Загружать новые версии с GitHub. Android может попросить разрешение на установку.':
       'Скачивать с GitHub и устанавливать при выходе или после двух минут в трее.';
     $('updateHint').textContent=hint;
     $('autoUpdate').disabled=!supported||phase==='installing';
     $('autoUpdate').checked=active;
-    $('versionMark').textContent='ЦДЗ'+(current?' '+current:'');
+    $('versionMark').textContent='Next'+(current?' '+current:'');
     let message=({
       checking:'Проверяем GitHub…',latest:'Установлена последняя версия',
       available:'Доступна версия '+next,download:'Загрузка '+next+' · '+percent+'%',
       ready:active&&!android?'Версия '+next+' установится при выходе':'Версия '+next+' готова к установке',
-      permission:'Для версии '+next+' разрешите установку из ЦДЗ в настройках Android.',
+      permission:'Для версии '+next+' разрешите установку из Next в настройках Android.',
       installing:'Устанавливаем '+next+'…',
       invalid:'Не удалось подтвердить подлинность обновления. Установка отменена.',
       network:'Нет связи с GitHub. Повторите проверку позже.',
@@ -451,8 +451,8 @@ const studio=(()=>{
       if(!updateInfo)return;
       if(updateInfo.phase!=='ready'){send('installUpdate');return}
       const text=android?'Android может попросить подтверждение. Сохраните изменения перед установкой.':
-        'Сохраните изменения. ЦДЗ закроется и откроется снова после установки.';
-      confirmAction('Установить ЦДЗ '+updateInfo.latest+'?',text,'Установить',()=>send('installUpdate'));
+        'Сохраните изменения. Next закроется и откроется снова после установки.';
+      confirmAction('Установить Next '+updateInfo.latest+'?',text,'Установить',()=>send('installUpdate'));
     };
     window.cdzSafeToUpdate=()=>!timer.end&&!importing&&!document.querySelector('dialog[open]')&&
       page==='agenda'&&!state.openTab&&!state.split&&!state.working&&!state.scanning;
@@ -559,7 +559,7 @@ const studio=(()=>{
     if(android){
       $('aiProvider').querySelector('[value=free]').remove();show('startupRow',false);
       $('hide').textContent='Свернуть';$('desktopAdvice').textContent='Данные хранятся на телефоне. Обновление выполняется при открытии и пока приложение активно.';
-      $('widgetTip').textContent='Добавьте виджет «ЦДЗ» на главный экран Android. Он показывает сохранённые задания.';$('showWidget').lastChild.textContent='Добавить виджет';
+      $('widgetTip').textContent='Добавьте виджет «Next» на главный экран Android. Он показывает сохранённые задания.';$('showWidget').lastChild.textContent='Добавить виджет';
       $('alertInfo').textContent='Разрешите уведомления в Android. Напоминания используют последний сохранённый список.';
       $('hourlyInfo').textContent='Проверять дневник при открытии и каждый час, пока приложение активно.';
       $('saveText').textContent='Сохранить на устройстве';

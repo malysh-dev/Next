@@ -291,11 +291,11 @@ public final class AppUpdates extends JobService {
                 JSONObject alerts=Vault.summary(app).optJSONObject("alerts");
                 if(alerts!=null&&Reminders.quiet(alerts,java.time.LocalTime.now(DayWidget.MSK)))return;
                 NotificationManager manager=app.getSystemService(NotificationManager.class);
-                manager.createNotificationChannel(new NotificationChannel(CHANNEL,"Обновления ЦДЗ",NotificationManager.IMPORTANCE_LOW));
+                manager.createNotificationChannel(new NotificationChannel(CHANNEL,"Обновления Next",NotificationManager.IMPORTANCE_LOW));
                 PendingIntent open=PendingIntent.getActivity(app,NOTICE,new Intent(app,MainActivity.class).putExtra("showUpdates",true),
                     PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
                 manager.notify(NOTICE,new Notification.Builder(app,CHANNEL).setSmallIcon(R.drawable.notify)
-                    .setContentTitle("ЦДЗ "+pending.version).setContentText("Обновление готово. Откройте настройки ЦДЗ для установки.")
+                    .setContentTitle("Next "+pending.version).setContentText("Обновление готово. Откройте настройки Next для установки.")
                     .setContentIntent(open).setAutoCancel(true).build());
                 prefs.edit().putInt("notified",pending.code).apply();
             }catch(Exception ignored){}
@@ -305,7 +305,7 @@ public final class AppUpdates extends JobService {
             if(phase.equals("available")){check(true,true,null);return;}
             if(!allowed()){
                 try{a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+app.getPackageName())));}
-                catch(Exception e){a.toast("Разрешите установку из ЦДЗ в настройках Android.");}
+                catch(Exception e){a.toast("Разрешите установку из Next в настройках Android.");}
                 return;
             }
             if(phase.equals("ready")&&!a.showing())install(true);

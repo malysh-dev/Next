@@ -34,7 +34,7 @@ public final class Reminders extends BroadcastReceiver {
         NotificationManager m=ctx.getSystemService(NotificationManager.class);
         m.createNotificationChannel(new NotificationChannel(CHANNEL,"Задания и напоминания",NotificationManager.IMPORTANCE_DEFAULT));
         if(m.getNotificationChannel(CHANNEL).getImportance()==NotificationManager.IMPORTANCE_NONE)return false;
-        Notification n=new Notification.Builder(ctx,CHANNEL).setContentTitle("ЦДЗ").setSmallIcon(R.drawable.notify)
+        Notification n=new Notification.Builder(ctx,CHANNEL).setContentTitle("Next").setSmallIcon(R.drawable.notify)
             .setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body)).setAutoCancel(true)
             .setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(DayWidget.launch(ctx,true)).build();
         m.notify(id,n);

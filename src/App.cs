@@ -29,7 +29,7 @@ namespace Cdz {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         try {Application.Run(new Desk(args.Contains("--background")));}
-        catch(Exception ex){MessageBox.Show("Не удалось открыть приложение. "+ex.GetType().Name,"ЦДЗ",MessageBoxButtons.OK,MessageBoxIcon.Error);}
+        catch(Exception ex){MessageBox.Show("Не удалось открыть приложение. "+ex.GetType().Name,"Next",MessageBoxButtons.OK,MessageBoxIcon.Error);}
       }
       if(AfterExit!=null)AfterExit();
     }
@@ -71,7 +71,7 @@ namespace Cdz {
       }catch(EntryPointNotFoundException){}
     }
     public Desk(bool startHidden) {
-      Text="ЦДЗ · Домашние задания";BackColor=Color.FromArgb(248,249,250);
+      Text="Next · Задания из МЭШ";BackColor=Color.FromArgb(248,249,250);
       Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
       StartPosition=FormStartPosition.CenterScreen;
       ClientSize=new Size(1170,792); MinimumSize=new Size(790,560);
@@ -86,9 +86,9 @@ namespace Cdz {
       Notes.Restore(data,library);ApplyTheme();
       foreach(var view in new[]{scanner,diary,test,ui}){view.Visible=view==ui;Controls.Add(view);}
       ui.DefaultBackgroundColor=BackColor;
-      tray.Icon=Icon;tray.Text="ЦДЗ";tray.DoubleClick+=(s,e)=>RestoreDesk();tray.BalloonTipClicked+=(s,e)=>RestoreDesk();
+      tray.Icon=Icon;tray.Text="Next";tray.DoubleClick+=(s,e)=>RestoreDesk();tray.BalloonTipClicked+=(s,e)=>RestoreDesk();
       var menu=new ContextMenuStrip();
-      menu.Items.Add("Открыть ЦДЗ",null,(s,e)=>RestoreDesk());
+      menu.Items.Add("Открыть Next",null,(s,e)=>RestoreDesk());
       menu.Items.Add("Показать виджет",null,(s,e)=>OpenWidget());
       menu.Items.Add("Проверить дневник",null,async(s,e)=>{RestoreDesk();if(ready)await Scan();});
       menu.Items.Add("Выход",null,(s,e)=>Close());
@@ -192,7 +192,7 @@ namespace Cdz {
 #if TESTS
         Console.WriteLine(ex.ToString());Environment.ExitCode=1;Close();
 #else
-        if(!closed){RestoreDesk();MessageBox.Show("Проверьте установку Microsoft Edge WebView2 и файлы программы. Ошибка "+ex.GetType().Name,"ЦДЗ");Close();}
+        if(!closed){RestoreDesk();MessageBox.Show("Проверьте установку Microsoft Edge WebView2 и файлы программы. Ошибка "+ex.GetType().Name,"Next");Close();}
 #endif
       }
     }

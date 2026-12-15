@@ -46,7 +46,7 @@ window.checkPhone=async round=>{
       $('phoneSettings').click();$('toAI').click();
       await check(()=>!$('aiSection').hidden&&$('checkAI').disabled);
       document.querySelector('[data-pref=base]').click();
-      await check(()=>$('autoUpdate').checked&&$('versionMark').textContent.includes('ЦДЗ '));
+      await check(()=>$('autoUpdate').checked&&$('versionMark').textContent.includes('Next '));
       $('autoUpdate').click();
       await check(()=>!$('autoUpdate').checked&&$('updateHint').textContent.includes('вручную'));
       $('checkUpdate').click();

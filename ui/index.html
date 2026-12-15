@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src https:; base-uri 'none'; form-action 'none'; frame-src https://www.youtube-nocookie.com">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>ЦДЗ</title>
+<title>Next · Задания из МЭШ</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="studio.css">
 <link rel="stylesheet" href="shelf.css">
@@ -67,7 +67,7 @@
 <div id="wallLayer" aria-hidden="true"><div id="art"></div><div id="rainLayer"></div><div id="wallMedia"></div><div id="tint"></div></div>
 <div class="shell">
 <aside id="rail">
-  <div class="brand"><img src="mark.png" alt="">ЦДЗ<div class="gap"></div><button id="quickMode" class="square" title="Сменить режим" aria-label="Сменить режим"><svg aria-hidden="true"><use href="#sun"/></svg></button><button id="collapse" class="square" aria-expanded="true" aria-controls="rail" title="Свернуть панель" aria-label="Свернуть панель"><svg aria-hidden="true"><use href="#sidePic"/></svg></button></div>
+  <div class="brand"><img src="mark.png" alt="">Next<div class="gap"></div><button id="quickMode" class="square" title="Сменить режим" aria-label="Сменить режим"><svg aria-hidden="true"><use href="#sun"/></svg></button><button id="collapse" class="square" aria-expanded="true" aria-controls="rail" title="Свернуть панель" aria-label="Свернуть панель"><svg aria-hidden="true"><use href="#sidePic"/></svg></button></div>
   <nav class="sections" aria-label="Разделы">
     <button data-view="agenda" aria-pressed="true"><svg aria-hidden="true"><use href="#list"/></svg>Задания</button>
     <button data-view="workspace"><svg aria-hidden="true"><use href="#desk"/></svg>Разбор ЦДЗ</button>
@@ -162,7 +162,7 @@
   <div class="top shelfHeading"><div><h1>Учебники</h1><p id="shelfCaption" class="subtitle"></p></div>
     <div class="gap"></div><button class="outline" id="editShelf"><svg aria-hidden="true"><use href="#pen"/></svg>Изменить</button></div>
   <div id="bookList" class="sheet"></div>
-  <p>ЦДЗ сверяет условия на сайтах «Буду5» и «ГДЗ Топ». Ссылка на найденный номер появится рядом с ответом.</p>
+  <p>Next сверяет условия на сайтах «Буду5» и «ГДЗ Топ». Ссылка на найденный номер появится рядом с ответом.</p>
   <p id="manualBooks" hidden>Для своих изданий можно открыть поиск в Яндексе из задания. Перед поиском вы увидите, какие слова попадут в запрос.</p>
 </section>
 </main>
@@ -179,7 +179,7 @@
       <select id="bookGrade" aria-label="Класс"></select>
       <button id="leaveShelf" class="square" aria-label="Отменить изменения" hidden><svg><use href="#x"/></svg></button>
     </div>
-    <p id="schoolAbout">Выберите по одному учебнику на предмет. По ним ЦДЗ найдёт условия заданий.</p>
+    <p id="schoolAbout">Выберите по одному учебнику на предмет. По ним Next найдёт условия заданий.</p>
     <div class="bookFilters">
       <label class="bookField"><svg aria-hidden="true"><use href="#magnify"/></svg>
         <input id="bookSearch" type="search" autocomplete="off" placeholder="Предмет или автор" aria-label="Поиск по предмету или фамилии автора">
@@ -344,7 +344,7 @@
     </div>
   </section>
   <section id="moveImport" hidden>
-    <p>Откройте файл ЦДЗ с другого устройства. Уже готовые записи сохранятся. Для чтения ответов подключение ИИ не требуется.</p>
+    <p>Выберите файл, который сохранили в Next на другом устройстве. Ваши записи останутся на месте. Для чтения ответов подключение ИИ не требуется.</p>
     <input id="moveFile" type="file" accept=".cdz,application/octet-stream" hidden>
     <button id="choosePack" class="outline"><svg><use href="#document"/></svg><span>Выбрать файл .cdz</span></button>
     <label>Код с другого устройства<input id="moveCode" type="password" maxlength="60" autocomplete="off" spellcheck="false" placeholder="Вставьте код"></label>
@@ -370,10 +370,10 @@
       <h3>Приложение</h3>
       <label class="option" id="startupRow"><span>Запускать вместе с Windows<small>При входе программа появится в трее.</small></span><input id="startup" type="checkbox" role="switch"></label>
       <div id="updates" role="group" aria-labelledby="updateTitle">
-        <label class="option"><span><span id="updateTitle">Автообновление</span><small id="updateHint">Проверять новые версии ЦДЗ на GitHub.</small></span><input id="autoUpdate" type="checkbox" role="switch" aria-describedby="updateHint" disabled></label>
+        <label class="option"><span><span id="updateTitle">Автообновление</span><small id="updateHint">Проверять новые версии Next на GitHub.</small></span><input id="autoUpdate" type="checkbox" role="switch" aria-describedby="updateHint" disabled></label>
         <div class="updateRow">
           <div class="updateText">
-            <strong id="versionMark">ЦДЗ</strong>
+            <strong id="versionMark">Next</strong>
             <small id="updateStatus" role="status" aria-live="polite"></small>
           </div>
           <button type="button" class="outline" id="checkUpdate" disabled>Проверить сейчас</button>

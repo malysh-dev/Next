@@ -9,18 +9,22 @@ $installer=Join-Path $Build 'CDZ-Setup.exe'
 $payload=Get-Content -LiteralPath (Join-Path $Build 'manifest.json') -Raw | ConvertFrom-Json
 $target=Join-Path $env:LOCALAPPDATA 'Programs\CDZ'
 $app=Join-Path $target 'CDZ.exe'
-$programs=Join-Path ([Environment]::GetFolderPath('Programs')) 'ЦДЗ.lnk'
-$desktop=Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'ЦДЗ.lnk'
+$programs=Join-Path ([Environment]::GetFolderPath('Programs')) 'Next.lnk'
+$desktop=Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Next.lnk'
+$oldLinks=@($programs,$desktop) | ForEach-Object {Join-Path (Split-Path -Parent $_) 'ЦДЗ.lnk'}
 $profilePath=Join-Path $env:LOCALAPPDATA 'CdzDesk'
 $probe=Join-Path $profilePath 'empty-test-profile.txt'
 $uninstall='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{BC314B7C-977F-4F29-9543-C56DF8ED624F}_is1'
 $run='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $quiet=@('/VERYSILENT','/NORESTART','/SUPPRESSMSGBOXES')
-foreach ($path in @($uninstall,$target,$programs,$desktop,$profilePath)) {
+foreach ($path in (@($uninstall,$target,$programs,$desktop,$profilePath)+$oldLinks)) {
     if (Test-Path -LiteralPath $path) {throw 'Expected an empty test computer'}
 }
 function Test-CdzInstallation {
     if (!(Test-Path -LiteralPath $uninstall) -or !(Test-Path -LiteralPath $app)) {throw 'Missing registration'}
+    if ((Get-ItemProperty -LiteralPath $uninstall).DisplayName -cne 'Next' -or
+        (Get-Item -LiteralPath $app).VersionInfo.ProductName -cne 'Next' -or
+        (Get-Item -LiteralPath $installer).VersionInfo.ProductName.Trim() -cne 'Next') {throw 'Expected the new product name'}
     # Read the original Unicode shell item even on English-language Windows.
     # WScript.Shell.CreateShortcut can return an empty shortcut for a Cyrillic file name.
     $shell=New-Object -ComObject Shell.Application
@@ -50,20 +54,22 @@ function Install-CdzOnRunner([string]$Path) {
     $p=Start-Process -FilePath $Path -ArgumentList ($quiet+@('/SP-','/TASKS=desktopicon',('/LOG="'+$Build+'\setup.log"'))) -WindowStyle Hidden -Wait -PassThru
     if($p.ExitCode){throw "Setup returned $($p.ExitCode)"}
 }
-# Bootstrap with the public version that first shipped automatic updates.
-$initial=Join-Path $env:RUNNER_TEMP 'CDZ-Setup-3.2.0.exe'
-$origin='https://github.com/malysh-dev/CDZ/releases/download/v3.2.0/CDZ-Setup.exe'
+# Bootstrap with the last release labelled ЦДЗ.
+$initial=Join-Path $env:RUNNER_TEMP 'CDZ-Setup-3.2.1.exe'
+$origin='https://github.com/malysh-dev/CDZ/releases/download/v3.2.1/CDZ-Setup.exe'
 & curl.exe -q -fsSL --proto '=https' --proto-redir '=https' --retry 2 --connect-timeout 25 --max-time 180 -o $initial $origin
-if($LASTEXITCODE -or (Get-FileHash -LiteralPath $initial).Hash -ne '55bd3e450d354ba57bd55346a53a3b0052ab95db47b5e7406b7bba8a642cc159'){throw 'Check the original public setup'}
+if($LASTEXITCODE -or (Get-FileHash -LiteralPath $initial).Hash -ne 'b44bae842f11ee05d33115de21df5e6b70abae2470fb20c58b9cf21ceaf33797'){throw 'Check the original public setup'}
 Install-CdzOnRunner $initial
-if((Get-Item -LiteralPath $app).VersionInfo.FileVersion -ne '3.2.0.0'){throw 'Previous version missing'}
-Write-Output 'Verified installed public version 3.2.0'
+if((Get-Item -LiteralPath $app).VersionInfo.FileVersion -ne '3.2.1.0'){throw 'Previous version missing'}
+foreach($path in $oldLinks){if(!(Test-Path -LiteralPath $path)){throw 'Missing original shortcut'}}
+Write-Output 'Verified installed public version 3.2.1'
 $null=New-Item -ItemType Directory -Path $profilePath
 'fixture' | Set-Content -LiteralPath $probe
 & (Join-Path $PSScriptRoot 'updates.ps1') -RunnerInstall
 Test-CdzInstallation
+foreach($path in $oldLinks){if(Test-Path -LiteralPath $path){throw 'Duplicate shortcut after migration'}}
 if ((Get-Content -LiteralPath $probe -Raw).Trim() -ne 'fixture') {throw 'Upgrade changed the profile'}
-Write-Output ("Verified upgrade from 3.2.0 to "+(Get-ItemProperty -LiteralPath $uninstall).DisplayVersion)
+Write-Output ("Verified upgrade from 3.2.1 to "+(Get-ItemProperty -LiteralPath $uninstall).DisplayVersion)
 function Uninstall-CdzOnRunner {
     $remove=Join-Path $target 'unins000.exe'
     if (!(Test-Path -LiteralPath $remove)) {throw 'Missing uninstaller'}
@@ -78,4 +84,18 @@ Uninstall-CdzOnRunner
 Install-CdzOnRunner $installer
 Test-CdzInstallation
 Uninstall-CdzOnRunner
-Write-Output 'PASS Windows setup, upgrade and removal. User data retained.'
+# Names are not unique. The installer must leave other programs' links intact.
+$unrelated=$desktop
+$link=(New-Object -ComObject WScript.Shell).CreateShortcut($unrelated)
+$link.TargetPath=Join-Path $env:WINDIR 'System32\notepad.exe'
+$link.Save()
+Copy-Item -LiteralPath $unrelated -Destination $oldLinks[1]
+$original=(Get-FileHash -LiteralPath $unrelated).Hash
+$desktop=Join-Path (Split-Path -Parent $desktop) 'Next · МЭШ.lnk'
+Install-CdzOnRunner $installer
+Test-CdzInstallation
+Uninstall-CdzOnRunner
+foreach($path in @($unrelated,$oldLinks[1])){
+    if ((Get-FileHash -LiteralPath $path).Hash -ne $original) {throw 'Overwrote an unrelated shortcut'}
+}
+Write-Output 'PASS Windows setup, upgrade, name conflicts and removal. User data retained.'

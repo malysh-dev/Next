@@ -42,7 +42,7 @@ if ($LASTEXITCODE) {throw 'Compilation failed'}
 $program=(Resolve-Path "$OutDir\CDZ.exe").Path
 if($OutDir -eq 'dist\3'){
     $shell=New-Object -ComObject WScript.Shell
-    $link=$shell.CreateShortcut((Join-Path $PSScriptRoot 'ЦДЗ.lnk'))
+    $link=$shell.CreateShortcut((Join-Path $PSScriptRoot 'Next.lnk'))
     $link.TargetPath=$program
     $link.WorkingDirectory=Split-Path $program -Parent
     $link.IconLocation="$program,0"

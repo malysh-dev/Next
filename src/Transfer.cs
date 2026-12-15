@@ -13,7 +13,7 @@ namespace Cdz {
       try{
         string blob=m.text??"";
         if(blob.Length>2500000||!Regex.IsMatch(blob,@"\ACDZ3\.[A-Za-z0-9+/]{16}\.[A-Za-z0-9+/]+={0,2}\z"))throw new InvalidDataException();
-        using(var dialog=new SaveFileDialog {Filter="Записи ЦДЗ|*.cdz",FileName="Записи.cdz",DefaultExt="cdz",AddExtension=true,OverwritePrompt=true,RestoreDirectory=true}){
+        using(var dialog=new SaveFileDialog {Filter="Записи Next|*.cdz",FileName="Записи.cdz",DefaultExt="cdz",AddExtension=true,OverwritePrompt=true,RestoreDirectory=true}){
           if(dialog.ShowDialog(this)==DialogResult.OK&&String.Equals(Path.GetExtension(dialog.FileName),".cdz",StringComparison.OrdinalIgnoreCase)){
             File.WriteAllText(dialog.FileName,blob,Encoding.ASCII);saved=true;
           }

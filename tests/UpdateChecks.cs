@@ -18,7 +18,7 @@ static class UpdateChecks {
     string folder=Path.GetFullPath(args[0]);
     var bytes=File.ReadAllBytes(Path.Combine(folder,"CDZ-Update.txt"));
     var release=UpdatePackage.Read(bytes);
-    var old=new Version(3,2,0,0);
+    var old=new Version(3,2,1,0);
     var current=new Version(release.version+".0");
     Expect(release.Newer(old)&&!release.Newer(current)&&!release.Newer(new Version(999,99,99)),"refuse same version and downgrade");
     Expect(release.Address=="https://github.com/malysh-dev/CDZ/releases/download/v"+release.version+"/CDZ-Setup.exe","fixed official installer URL");

@@ -42,7 +42,7 @@ try{
     $folder=(Resolve-Path -LiteralPath $AssetDir).Path
     $exe=Get-Item -LiteralPath (Join-Path $folder 'CDZ-Setup.exe')
     $apk=Get-Item -LiteralPath (Join-Path $folder 'CDZ-Android.apk')
-    if($exe.Length -lt 10MB -or $exe.Length -gt 180MB -or $exe.VersionInfo.ProductName.Trim() -cne 'ЦДЗ' -or $exe.VersionInfo.FileVersion.Trim() -cne "$Version.0"){throw 'Check setup version and size'}
+    if($exe.Length -lt 10MB -or $exe.Length -gt 180MB -or $exe.VersionInfo.ProductName.Trim() -cne 'Next' -or $exe.VersionInfo.FileVersion.Trim() -cne "$Version.0"){throw 'Check setup version and size'}
     if($apk.Length -lt 100KB -or $apk.Length -gt 70MB){throw 'APK size invalid'}
     $sdk=$env:ANDROID_SDK_ROOT
     if(!$sdk){$sdk=$env:ANDROID_HOME}

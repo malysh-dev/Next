@@ -34,7 +34,7 @@ class PhoneHost : Form {
         if(m.op==='visit')result={state:'login'};
         if(m.op==='ready'||m.op==='autoUpdate'||m.op==='checkUpdate'){
           if(m.op==='autoUpdate')sessionStorage.updates=String(m.value);
-          fromHost({type:'update',current:'3.2.0',enabled:sessionStorage.updates!=='false',phase:m.op==='checkUpdate'||sessionStorage.updates!=='false'?'latest':'idle'});
+          fromHost({type:'update',current:'3.3.0',enabled:sessionStorage.updates!=='false',phase:m.op==='checkUpdate'||sessionStorage.updates!=='false'?'latest':'idle'});
         }
         if(m.op==='save'){saved=m.snapshot;sessionStorage.setItem('snapshot',JSON.stringify(saved))}
         if(m.op==='read')result={state:'ok',editable:true,mode:'text',body:'Сколько будет два плюс два?',options:[]};

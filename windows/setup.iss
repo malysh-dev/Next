@@ -5,22 +5,22 @@
 
 [Setup]
 AppId={{BC314B7C-977F-4F29-9543-C56DF8ED624F}
-AppName=ЦДЗ
+AppName=Next
 AppVersion={#ProductVersion}
-AppVerName=ЦДЗ {#ProductVersion}
+AppVerName=Next {#ProductVersion}
 AppPublisher=malysh-dev
 AppPublisherURL=https://github.com/malysh-dev/CDZ
 AppSupportURL=https://github.com/malysh-dev/CDZ/issues
 AppUpdatesURL=https://github.com/malysh-dev/CDZ/releases
 VersionInfoCompany=malysh-dev
-VersionInfoDescription=Установка ЦДЗ
+VersionInfoDescription=Установка Next
 VersionInfoVersion={#ProductVersion}.0
-VersionInfoProductName=ЦДЗ
+VersionInfoProductName=Next
 VersionInfoProductVersion={#ProductVersion}
 DefaultDirName={localappdata}\Programs\CDZ
-DefaultGroupName=ЦДЗ
+DefaultGroupName=Next
 UninstallDisplayIcon={app}\CDZ.exe
-UninstallDisplayName=ЦДЗ
+UninstallDisplayName=Next
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -50,13 +50,13 @@ SolidCompression=yes
 Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 
 [Messages]
-WelcomeLabel1=Установка ЦДЗ
-WelcomeLabel2=Приложение соберёт письменные задания и тесты из МЭШ по дням. После запуска выберите учебники и войдите в дневник.%n%nЦДЗ установится только для вашей учётной записи Windows. При обновлении задания и настройки сохранятся.
-FinishedHeadingLabel=ЦДЗ установлено
-FinishedLabel=Открыть ЦДЗ можно из меню «Пуск». Чтобы проверять задания в фоне, сверните приложение в трей.
-SelectTasksLabel2=Ярлык в меню «Пуск» появится автоматически. Выберите, где ещё открывать ЦДЗ.
-SetupAppRunningError=Закройте ЦДЗ перед установкой. Если приложение свёрнуто, откройте его через значок в трее и закройте крестиком.%n%nЗатем нажмите «ОК», чтобы продолжить.
-UninstallAppRunningError=Перед удалением закройте ЦДЗ крестиком. Если приложение свёрнуто, откройте его через значок в трее.
+WelcomeLabel1=Установка Next
+WelcomeLabel2=Приложение соберёт письменные задания и тесты из МЭШ по дням. После запуска выберите учебники и войдите в дневник.%n%nNext установится только для вашей учётной записи Windows. При обновлении задания и настройки сохранятся.
+FinishedHeadingLabel=Установка Next завершена
+FinishedLabel=Открыть Next можно из меню «Пуск». Чтобы проверять задания в фоне, сверните приложение в трей.
+SelectTasksLabel2=Ярлык в меню «Пуск» появится автоматически. Выберите, где ещё открывать Next.
+SetupAppRunningError=Закройте Next перед установкой. Если приложение свёрнуто, откройте его через значок в трее и закройте крестиком.%n%nЗатем нажмите «ОК», чтобы продолжить.
+UninstallAppRunningError=Перед удалением закройте Next крестиком. Если приложение свёрнуто, откройте его через значок в трее.
 
 [Tasks]
 Name: "desktopicon"; Description: "Создать ярлык на рабочем столе"
@@ -65,16 +65,83 @@ Name: "desktopicon"; Description: "Создать ярлык на рабочем
 Source: "{#SourceRoot}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
-Name: "{userprograms}\ЦДЗ"; Filename: "{app}\CDZ.exe"; WorkingDir: "{app}"; Comment: "Домашние задания из МЭШ"
-Name: "{userdesktop}\ЦДЗ"; Filename: "{app}\CDZ.exe"; WorkingDir: "{app}"; Comment: "Домашние задания из МЭШ"; Tasks: desktopicon
+Name: "{userprograms}\{code:ShortcutName|programs}"; Filename: "{app}\CDZ.exe"; WorkingDir: "{app}"; Comment: "Домашние задания из МЭШ"; Check: CanMakeShortcut('programs')
+Name: "{userdesktop}\{code:ShortcutName|desktop}"; Filename: "{app}\CDZ.exe"; WorkingDir: "{app}"; Comment: "Домашние задания из МЭШ"; Tasks: desktopicon; Check: CanMakeShortcut('desktop')
 
 [Run]
 Filename: "{app}\CDZ.exe"; Flags: nowait; Check: RestartOpen
 Filename: "{app}\CDZ.exe"; Parameters: "--background"; Flags: nowait; Check: RestartTray
-Filename: "{app}\CDZ.exe"; Description: "Открыть ЦДЗ"; Flags: nowait postinstall skipifsilent; Check: HasWebView
+Filename: "{app}\CDZ.exe"; Description: "Открыть Next"; Flags: nowait postinstall skipifsilent; Check: HasWebView
 Filename: "https://developer.microsoft.com/microsoft-edge/webview2/"; Description: "Для запуска нужен WebView2 Runtime. Открыть страницу Microsoft"; Flags: shellexec nowait postinstall skipifsilent; Check: not HasWebView
 
 [Code]
+function ShortcutFolder(Place: String): String;
+begin
+  if Place = 'desktop' then
+    Result := ExpandConstant('{userdesktop}\')
+  else
+    Result := ExpandConstant('{userprograms}\');
+end;
+
+{ Shell.Application handles Cyrillic file names on non-Russian Windows. }
+function IsOurShortcut(Path: String): Boolean;
+var
+  Shell, Folder, Item, Link: Variant;
+  Target, Args: String;
+begin
+  Result := False;
+  if not FileExists(Path) then Exit;
+  try
+    Shell := CreateOleObject('Shell.Application');
+    Folder := Shell.NameSpace(ExtractFileDir(Path));
+    Item := Folder.ParseName(ExtractFileName(Path));
+    if not Item.IsLink then Exit;
+    Link := Item.GetLink;
+    Target := Link.Path;
+    Args := Link.Arguments;
+    Result := (CompareText(Target, ExpandConstant('{app}\CDZ.exe')) = 0) and (Args = '');
+  except
+    Log('Leaving unrecognized shortcut in place: ' + Path);
+  end;
+end;
+
+function ShortcutName(Place: String): String;
+var
+  Folder: String;
+begin
+  Folder := ShortcutFolder(Place);
+  Result := 'Next';
+  if IsOurShortcut(Folder + Result + '.lnk') then Exit;
+  if FileExists(Folder + Result + '.lnk') or IsOurShortcut(Folder + 'Next · МЭШ.lnk') then
+    Result := 'Next · МЭШ';
+end;
+
+function CanMakeShortcut(Place: String): Boolean;
+var
+  Path: String;
+begin
+  Path := ShortcutFolder(Place) + ShortcutName(Place) + '.lnk';
+  Result := not FileExists(Path) or IsOurShortcut(Path);
+end;
+
+procedure RetireOldShortcut(Place: String);
+var
+  Folder, OldLink: String;
+begin
+  Folder := ShortcutFolder(Place);
+  OldLink := Folder + 'ЦДЗ.lnk';
+  if IsOurShortcut(OldLink) and IsOurShortcut(Folder + ShortcutName(Place) + '.lnk') then
+    if not DeleteFile(OldLink) then Log('Could not remove the previous shortcut: ' + OldLink);
+end;
+
+procedure CurStepChanged(Step: TSetupStep);
+begin
+  if Step = ssPostInstall then begin
+    RetireOldShortcut('programs');
+    if WizardIsTaskSelected('desktopicon') then RetireOldShortcut('desktop');
+  end;
+end;
+
 function HasRuntimeAt(Key: Integer): Boolean;
 var
   Version: String;

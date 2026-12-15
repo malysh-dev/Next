@@ -198,7 +198,7 @@ public final class MainActivity extends Activity {
         browserPane=new LinearLayout(this);
         browserPane.setOrientation(LinearLayout.VERTICAL);browserPane.setBackgroundColor(Color.rgb(18,30,51));
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
-        item(row,"‹ ЦДЗ",v->showDesk());
+        item(row,"‹ Next",v->showDesk());
         server=new TextView(this);server.setTextSize(12);server.setSingleLine();server.setTextColor(Color.WHITE);
         server.setEllipsize(android.text.TextUtils.TruncateAt.END);
         row.addView(server,new LinearLayout.LayoutParams(0,-2,1));
@@ -432,7 +432,7 @@ public final class MainActivity extends Activity {
             case "hide":moveTaskToBack(true);break;
             case "copy":
                 if(!text.isEmpty()&&text.length()<=110000){
-                    getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("ЦДЗ",text));reply(t,true);
+                    getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Next",text));reply(t,true);
                 }else fail(t,"invalid");
                 break;
             case "notify":
@@ -443,7 +443,7 @@ public final class MainActivity extends Activity {
             case "focus":Reminders.focus(this,a.optLong("end",0));break;
             case "timerFinished":Reminders.finishFocus(this);break;
             case "widget":
-                if(!DayWidget.pin(this))toast("На главном экране удерживайте свободное место и выберите виджет ЦДЗ.");
+                if(!DayWidget.pin(this))toast("На главном экране удерживайте свободное место и выберите виджет Next.");
                 break;
             case "source":
                 if(Services.source(text)&&!text.contains("%2e")&&!text.contains("%2E"))
@@ -503,7 +503,7 @@ public final class MainActivity extends Activity {
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},ALERT);return;
         }
         if(!Reminders.permitted(this)||test&&!Reminders.notify(this,9,"Уведомления включены. Это проверка.",true)){
-            toast("Разрешите уведомления ЦДЗ в настройках Android.");return;
+            toast("Разрешите уведомления Next в настройках Android.");return;
         }
         Reminders.schedule(this);
     }

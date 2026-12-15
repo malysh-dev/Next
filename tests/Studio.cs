@@ -31,7 +31,7 @@ namespace Cdz {
       await Js("demoRender()");
       await SavePreview("showcase-desk");
       await Js("$('prefs').click();document.activeElement?.blur()");
-      await WaitJs("$('settingsModal').open&&$('versionMark').textContent.includes('ЦДЗ ')&&$('updateStatus').textContent.includes('15:19')&&$('autoUpdate').checked","synthetic updates screenshot");
+      await WaitJs("$('settingsModal').open&&$('versionMark').textContent.includes('Next ')&&$('updateStatus').textContent.includes('15:19')&&$('autoUpdate').checked","synthetic updates screenshot");
       await SavePreview("showcase-updates");
       await Js("$('settingsModal').close()");
       await Js("$('wall-rain').click();demoRender()");
@@ -180,11 +180,11 @@ namespace Cdz {
       await Js("$('autoUpdate').click()");
       await WaitJs("$('autoUpdate').checked&&$('updateStatus').textContent.includes('последняя версия')","resume automatic updates");
       await SavePreview("updates-desktop");
-      await Js("studio.receive({type:'update',current:'3.2.0',latest:'3.2.1',phase:'download',enabled:true,percent:48})");
+      await Js("studio.receive({type:'update',current:'3.3.0',latest:'3.3.1',phase:'download',enabled:true,percent:48})");
       await WaitJs("$('checkUpdate').disabled&&!$('updateProgress').hidden&&$('updateProgress').value===48","signed file transfer in progress");
-      await Js("studio.receive({type:'update',current:'3.2.0',latest:'3.2.1',phase:'ready',enabled:true});$('installUpdate').click()");
-      await WaitJs("$('confirm').open&&$('confirmHeading').textContent.includes('3.2.1')","manual restart requires confirmation");
-      await Js("$('confirm').close('cancel');studio.receive({type:'update',current:'3.2.0',phase:'invalid',enabled:true})");
+      await Js("studio.receive({type:'update',current:'3.3.0',latest:'3.3.1',phase:'ready',enabled:true});$('installUpdate').click()");
+      await WaitJs("$('confirm').open&&$('confirmHeading').textContent.includes('3.3.1')","manual restart requires confirmation");
+      await Js("$('confirm').close('cancel');studio.receive({type:'update',current:'3.3.0',phase:'invalid',enabled:true})");
       await WaitJs("$('installUpdate').hidden&&!$('checkUpdate').disabled&&$('updateStatus').textContent.includes('подлинность')","unsigned file cannot be installed");
       await Js("$('settingsModal').close()");
       Send();
@@ -338,7 +338,7 @@ namespace Cdz {
       await WaitJs("document.documentElement.dataset.theme==='glass'&&$('homeWidgets').hidden&&JSON.parse(localStorage['cdz.look']).accent==='auto'","appearance reset");
       await Js("$('themes').close()");
       var full=ClientSize;var min=MinimumSize;MinimumSize=Size.Empty;
-      foreach(var size in new[]{new Size(320,640),new Size(360,800),new Size(412,915),new Size(680,720),new Size(720,580),new Size(1100,768)}){
+      foreach(var size in new[]{new Size(320,640),new Size(360,800),new Size(412,915),new Size(680,720),new Size(681,720),new Size(720,580),new Size(1100,768)}){
         ClientSize=size;Arrange();await Task.Delay(250);
         await WaitJs("document.documentElement.scrollWidth<=innerWidth+1&&$('canvas').scrollWidth<=$('canvas').clientWidth+1","agenda width "+size.Width);
         if(size.Width<=680){
@@ -347,6 +347,8 @@ namespace Cdz {
           await Js("$('phoneCalendar').click()");
           await WaitJs("$('calendarPopup').open&&$('phoneMonth').contains($('monthCalendar'))","phone date picker "+size.Width);
           await Js("$('calendarPopup').close()");
+        }else{
+          await WaitJs("document.title==='Next · Задания из МЭШ'&&(()=>{const b=document.querySelector('#rail .brand');return b.textContent.trim()==='Next'&&b.querySelector('img').naturalWidth>0&&b.clientWidth>0&&b.scrollWidth<=b.clientWidth+1})()","Next and its icon fit the sidebar at "+size.Width);
         }
         await Js("$('designBtn').click()");
         foreach(string pane in new[]{"tone","wall","blocks","type"}){

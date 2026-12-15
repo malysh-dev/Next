@@ -1,16 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="492" height="942" viewBox="0 0 492 942">
  <defs>
   <linearGradient id="navy" x1="0" x2=".95" y1=".1" y2=".82">
-   <stop stop-color="#0b1021"/><stop offset=".45" stop-color="#162940"/><stop offset="1" stop-color="#050a19"/>
+   <stop stop-color="#101317"/><stop offset=".45" stop-color="#203437"/><stop offset="1" stop-color="#0a0c11"/>
   </linearGradient>
   <linearGradient id="aqua" x1="0" x2=".8" y1=".1" y2=".65">
-   <stop stop-color="#3d668c"/><stop offset=".18" stop-color="#a4ebf9"/>
-   <stop offset=".23" stop-color="#4986ae"/><stop offset=".41" stop-color="#263d66"/><stop offset="1" stop-color="#0f1b3d"/>
+   <stop stop-color="#245958"/><stop offset=".18" stop-color="#8af3d9"/>
+   <stop offset=".23" stop-color="#318b80"/><stop offset=".41" stop-color="#1a3940"/><stop offset="1" stop-color="#11191e"/>
   </linearGradient>
   <linearGradient id="fog" x1=".2" y1="0" x2=".6" y2="1">
-   <stop stop-color="#0c253e"/><stop offset=".5" stop-color="#37628a"/><stop offset="1" stop-color="#527898"/>
+   <stop stop-color="#101e24"/><stop offset=".5" stop-color="#335e5e"/><stop offset="1" stop-color="#50837d"/>
   </linearGradient>
-  <radialGradient id="haze"><stop stop-color="#6288c5"/><stop offset="1" stop-color="#4c7dee" stop-opacity="0"/></radialGradient>
+  <radialGradient id="haze"><stop stop-color="#3e9385"/><stop offset="1" stop-color="#3f7b76" stop-opacity="0"/></radialGradient>
   <radialGradient id="shadow"><stop stop-color="#020614" stop-opacity=".85"/><stop offset="1" stop-color="#030912" stop-opacity="0"/></radialGradient>
  </defs>
  <rect width="492" height="942" fill="url(#navy)"/>
@@ -19,7 +19,7 @@
  <path d="M-5 721C212 688 345 587 504 280V940H-5Z" fill="url(#aqua)"/>
  <path d="M-5 818C245 704 315 706 501 485V942H-5Z" fill="url(#navy)" opacity=".8"/>
  <path d="M-5 954C200 809 290 894 505 722V960H-5Z" fill="url(#fog)" opacity=".84"/>
- <path d="M-5 721C212 688 345 587 504 280M-5 818C245 704 315 706 501 485M-5 954C200 809 290 894 505 722" fill="none" stroke="#90d5ff" stroke-width="2" opacity=".45"/>
+ <path d="M-5 721C212 688 345 587 504 280M-5 818C245 704 315 706 501 485M-5 954C200 809 290 894 505 722" fill="none" stroke="#8ef5dd" stroke-width="2" opacity=".45"/>
  <ellipse cx="246" cy="481" rx="212" ry="173" fill="url(#shadow)"/>
  <!-- icon -->
 </svg>

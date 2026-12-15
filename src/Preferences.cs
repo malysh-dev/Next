@@ -153,7 +153,7 @@ namespace Cdz {
       if(closed)return;
       if(!direct&&(ContainsFocus||data.alerts.Muted(DateTime.UtcNow.AddHours(3))||!(solution?data.alerts.solutionAlerts:data.alerts.newAlerts)))return;
 #if !TESTS
-      tray.ShowBalloonTip(6000,"ЦДЗ",msg,ToolTipIcon.Info);
+      tray.ShowBalloonTip(6000,"Next",msg,ToolTipIcon.Info);
 #endif
     }
     string Nearest(){
@@ -190,7 +190,7 @@ namespace Cdz {
     void OpenWidget(){
       if(widget!=null&&!widget.IsDisposed){widget.Show();widget.Activate();RefreshWidget();return;}
       var bounds=Screen.FromControl(this).WorkingArea;
-      widget=new Form{Text="ЦДЗ",Icon=Icon,FormBorderStyle=FormBorderStyle.FixedToolWindow,ShowInTaskbar=false,TopMost=true,
+      widget=new Form{Text="Next",Icon=Icon,FormBorderStyle=FormBorderStyle.FixedToolWindow,ShowInTaskbar=false,TopMost=true,
         StartPosition=FormStartPosition.Manual,ClientSize=new Size(305,144),Font=new Font("Segoe UI",10.5f)};
       widget.Location=new Point(bounds.Right-widget.Width-18,bounds.Bottom-widget.Height-18);
       widgetDay=new Label{Bounds=new Rectangle(16,10,277,35),Font=new Font("Segoe UI",16,FontStyle.Bold)};

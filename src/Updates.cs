@@ -111,7 +111,7 @@ namespace Cdz {
           },cancel);
           cancel.ThrowIfCancellationRequested();
           updateProgress=100;ShowUpdate("ready");
-          if(!wasReady)Toast("ЦДЗ "+pkg.version+" готово к установке.");
+          if(!wasReady)Toast("Обновление Next "+pkg.version+" готово к установке.");
 #endif
         }catch(Exception ex){
           if(closed||request!=updateRequest)return;
@@ -144,7 +144,7 @@ namespace Cdz {
         if(!IsInstalled())throw new InvalidDataException();
         UpdatePackage.StartInstaller(UpdateDirectory,Installed,version,hash,mode).Dispose();
       }catch{
-        if(mode=="open")MessageBox.Show("Не удалось запустить обновление. Откройте ЦДЗ и повторите проверку.","ЦДЗ");
+        if(mode=="open")MessageBox.Show("Не удалось запустить обновление. Откройте Next и повторите проверку.","Next");
       }
 #endif
     }

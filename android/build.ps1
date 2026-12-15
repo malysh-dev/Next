@@ -48,7 +48,7 @@ try{
     Copy-Item -LiteralPath "$root\updates\verify.txt" -Destination "$stage\assets\verify.txt"
     Copy-Item -LiteralPath "$src\res" -Destination "$stage\res" -Recurse
     if($TestMode){
-        $testValues=[IO.File]::ReadAllText("$stage\res\values\resources.xml").Replace('>ЦДЗ<','>ЦДЗ Тест<')
+        $testValues=[IO.File]::ReadAllText("$stage\res\values\resources.xml").Replace('>Next<','>Next Тест<')
         Save-Utf8File "$stage\res\values\resources.xml" $testValues
     }
     foreach($name in 'app.js','agenda.js','catalog.js','shelf.js','shelf.css','liquid.js','rain.js','liquid.css','bridge.js','studio.js','transfer.js','style.css','studio.css','hills.svg','prism.svg','ribbon.png','mark.png','onest-cyrillic-wght-normal.woff2','onest-latin-wght-normal.woff2','Onest-LICENSE.txt'){

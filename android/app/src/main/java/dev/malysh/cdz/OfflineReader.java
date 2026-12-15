@@ -141,7 +141,7 @@ final class OfflineReader {
         ImageView mark=new ImageView(app);
         mark.setImageResource(R.drawable.ic_launcher_flat);mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         brand.addView(mark,new LinearLayout.LayoutParams(dp(40),dp(40)));
-        TextView title=label(preview==null?"ЦДЗ":"Записи из файла",20,INK,true);title.setPadding(dp(10),0,0,0);
+        TextView title=label(preview==null?"Next":"Записи из файла",20,INK,true);title.setPadding(dp(10),0,0,0);
         brand.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         if(preview!=null)brand.addView(action("Закрыть",false,v->home()));
         else brand.addView(label("Только чтение",13,LIME,true));
@@ -211,11 +211,11 @@ final class OfflineReader {
     void selectedFile(Uri uri){
         if(uri==null)return;
         EditText code=new EditText(app);
-        code.setHint("Код из ЦДЗ");code.setSingleLine(true);code.setTextSize(16);
+        code.setHint("Код из Next");code.setSingleLine(true);code.setTextSize(16);
         code.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         code.setFilters(new InputFilter[]{new InputFilter.LengthFilter(60)});
         code.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        AlertDialog d=new AlertDialog.Builder(app).setTitle("Открыть записи").setMessage("Введите код, который ЦДЗ показало при сохранении файла.")
+        AlertDialog d=new AlertDialog.Builder(app).setTitle("Открыть записи").setMessage("Введите код, который появился в Next при сохранении файла.")
             .setView(code).setNegativeButton("Отмена",null).setPositiveButton("Открыть",null).show();
         Button unlock=d.getButton(AlertDialog.BUTTON_POSITIVE);
         d.setOnDismissListener(x->{code.setText("");request++;});

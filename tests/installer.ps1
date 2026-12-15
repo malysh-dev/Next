@@ -21,9 +21,22 @@ foreach ($path in @($uninstall,$target,$programs,$desktop,$profilePath)) {
 }
 function Test-CdzInstallation {
     if (!(Test-Path -LiteralPath $uninstall) -or !(Test-Path -LiteralPath $app)) {throw 'Missing registration'}
-    $w=New-Object -ComObject WScript.Shell
+    # Read the original Unicode shell item even on English-language Windows.
+    # WScript.Shell.CreateShortcut can return an empty shortcut for a Cyrillic file name.
+    $shell=New-Object -ComObject Shell.Application
     foreach ($link in @($programs,$desktop)) {
-        if (!(Test-Path -LiteralPath $link) -or $w.CreateShortcut($link).TargetPath -ne $app) {throw 'Missing or invalid shortcut'}
+        $parent=Split-Path -Parent $link
+        $name=Split-Path -Leaf $link
+        if (!(Test-Path -LiteralPath $link -PathType Leaf)) {
+            Get-Content -LiteralPath (Join-Path $Build 'setup.log') | Select-String 'shortcut|[.]lnk'
+            throw "Missing shortcut $link"
+        }
+        $item=$shell.NameSpace($parent).ParseName($name)
+        $actual=[Environment]::ExpandEnvironmentVariables([string]$item.GetLink.Path)
+        if (!$item.IsLink -or $actual -ne $app -or $item.GetLink.Arguments) {
+            throw "Invalid shortcut $link. Expected $app, got '$actual'"
+        }
+        Write-Output "Verified shortcut $link"
     }
     foreach ($file in $payload) {
         $path=Join-Path $target $file.name
@@ -34,7 +47,7 @@ function Test-CdzInstallation {
     Write-Output "Verified $($payload.Count) files, Windows registration and both shortcuts"
 }
 function Install-CdzOnRunner {
-    $p=Start-Process -FilePath $installer -ArgumentList ($quiet+@('/SP-','/TASKS=desktopicon')) -WindowStyle Hidden -Wait -PassThru
+    $p=Start-Process -FilePath $installer -ArgumentList ($quiet+@('/SP-','/TASKS=desktopicon',('/LOG="'+$Build+'\setup.log"'))) -WindowStyle Hidden -Wait -PassThru
     if($p.ExitCode){throw "Setup returned $($p.ExitCode)"}
     Test-CdzInstallation
 }

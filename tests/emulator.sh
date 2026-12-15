@@ -55,6 +55,7 @@ adb install -t "$apk"
 javac -d "$RUNNER_TEMP" tests/AndroidFrame.java tests/UpdateFeedTest.java android/app/src/main/java/dev/malysh/cdz/UpdateFeed.java
 java -cp "$RUNNER_TEMP" dev.malysh.cdz.UpdateFeedTest "$apk"
 for round in 1 2; do
+  adb logcat -c
   adb shell am start -W -n dev.malysh.cdz.mock/dev.malysh.cdz.MainActivity --ei runChecks "$round"
   passed=no
   for i in {1..60}; do
@@ -66,6 +67,9 @@ for round in 1 2; do
   echo "$result"
   test "$passed" = yes
   grep -Fq 'Diary assets ready' <<< "$result"
+  if grep -Fq 'Update scheduler failed' <<< "$result"; then exit 1;fi
+  grep -Fq 'Update scheduler enabled=true' <<< "$result"
+  grep -Fq 'Update scheduler enabled=false' <<< "$result"
   frame="artifacts/android/device-$round.png"
   drawn=no
   for attempt in {1..10}; do
@@ -91,7 +95,7 @@ start_update(){
   adb shell am start -W -n "$mock/dev.malysh.cdz.MainActivity" --ei runChecks 3
   for i in {1..40}; do
     result=$(adb logcat -d -s CDZMock:I)
-    if grep -Eq 'Script error|Update fixture failed' <<< "$result"; then echo "$result";return 1;fi
+    if grep -Eq 'Script error|Update fixture failed|Update scheduler failed' <<< "$result"; then echo "$result";return 1;fi
     if grep -Fq "Update fixture ready $next $1" <<< "$result"; then echo "$result"; return 0;fi
     sleep 1
   done

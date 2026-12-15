@@ -45,6 +45,9 @@ final class UpdateFeed {
     interface Watch {
         void progress(int percent) throws IOException;
     }
+    interface Connection {
+        URLConnection open(URL url) throws IOException;
+    }
     static boolean allowed(URL u){
         if(!u.getProtocol().equals("https")||u.getUserInfo()!=null||u.getRef()!=null||u.getPort()!=-1&&u.getPort()!=443)return false;
         switch(u.getHost()){
@@ -74,9 +77,12 @@ final class UpdateFeed {
         if(total==0||watch!=null&&total!=limit)throw new EOFException();
     }
     static void fetch(String uri,OutputStream out,int limit,Watch watch) throws IOException,GeneralSecurityException {
+        fetch(uri,out,limit,watch,URL::openConnection);
+    }
+    static void fetch(String uri,OutputStream out,int limit,Watch watch,Connection connection) throws IOException,GeneralSecurityException {
         URL address=new URL(uri);
         for(int i=0;i<5&&allowed(address);i++){
-            HttpsURLConnection con=(HttpsURLConnection)address.openConnection();
+            HttpsURLConnection con=(HttpsURLConnection)connection.open(address);
             try{
                 con.setInstanceFollowRedirects(false);con.setConnectTimeout(18000);con.setReadTimeout(25000);
                 con.setUseCaches(false);

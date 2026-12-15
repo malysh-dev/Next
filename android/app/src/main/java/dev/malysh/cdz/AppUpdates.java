@@ -27,7 +27,11 @@ public final class AppUpdates extends JobService {
         return singleton;
     }
     @Override public boolean onStartJob(JobParameters p){
-        return get(this).check(false,false,()->jobFinished(p,false));
+        if(getPackageName().endsWith(".mock"))return false;
+        android.net.Network network=Build.VERSION.SDK_INT>=28?p.getNetwork():null;
+        if(Build.VERSION.SDK_INT>=28&&network==null)return false;
+        return get(this).check(false,false,()->jobFinished(p,false),
+            network==null?java.net.URL::openConnection:network::openConnection);
     }
     @Override public boolean onStopJob(JobParameters p){
         get(this).stopJob();return false;
@@ -97,7 +101,7 @@ public final class AppUpdates extends JobService {
             fixture=mock&&probe;
             if(fixture){
                 canRestart=false;
-                prefs.edit().remove("last").remove("confirmation").putBoolean("enabled",true).apply();auto=true;
+                a.milestone("Update fixture start "+code+" auto="+auto+" running="+running);
             }
             schedule();
             send();
@@ -106,11 +110,13 @@ public final class AppUpdates extends JobService {
         void background(MainActivity a){
             if(screen.get()!=a)return;
             foreground=false;
+            if(fixture)a.milestone("Update background "+phase+" safe="+canRestart);
             tryAuto();
         }
         void idle(MainActivity a,boolean safe){
             if(screen.get()!=a)return;
             canRestart=safe;
+            if(fixture)a.milestone("Update idle "+safe);
             if(!foreground)tryAuto();
         }
         void detach(MainActivity a){
@@ -119,15 +125,17 @@ public final class AppUpdates extends JobService {
             if(a.isFinishing()){canRestart=true;tryAuto();}
         }
         private void schedule(){
-            if(mock)return;
             try{
                 JobScheduler jobs=app.getSystemService(JobScheduler.class);
-                if(!auto){jobs.cancel(JOB);return;}
-                if(jobs.getPendingJob(JOB)==null)
+                if(!auto)jobs.cancel(JOB);
+                else if(jobs.getPendingJob(JOB)==null)
                     jobs.schedule(new JobInfo.Builder(JOB,new ComponentName(app,AppUpdates.class))
                         .setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED)
                         .setPersisted(true).setPeriodic(INTERVAL).build());
-            }catch(RuntimeException ignored){}
+                if(mock)android.util.Log.i("CDZMock","Update scheduler enabled="+(jobs.getPendingJob(JOB)!=null));
+            }catch(RuntimeException e){
+                if(mock)android.util.Log.i("CDZMock","Update scheduler failed "+e.getClass().getSimpleName());
+            }
         }
         void toggle(boolean value){
             if(phase.equals("installing")||auto==value){send();return;}
@@ -171,12 +179,12 @@ public final class AppUpdates extends JobService {
         private String key() throws IOException {
             return new String(UpdateFeed.read(app.getAssets().open("verify.txt"),1024),StandardCharsets.US_ASCII).trim();
         }
-        private UpdateFeed latest() throws Exception {
+        private UpdateFeed latest(UpdateFeed.Connection connection) throws Exception {
             ByteArrayOutputStream data=new ByteArrayOutputStream();
             if(mock){
                 if(!fixture)throw new IOException();
                 data.write(UpdateFeed.read(app.getAssets().open("test-update.txt"),2048));
-            }else UpdateFeed.fetch(UpdateFeed.ADDRESS,data,2048,null);
+            }else UpdateFeed.fetch(UpdateFeed.ADDRESS,data,2048,null,connection);
             return UpdateFeed.verify(data.toByteArray(),key());
         }
         private void validate(UpdateFeed info,File file)throws Exception{
@@ -189,7 +197,7 @@ public final class AppUpdates extends JobService {
                !info.version.equals(incoming.versionName)||info.code<=version(installed)||
                !MessageDigest.isEqual(signer(incoming),signer(installed)))throw new GeneralSecurityException();
         }
-        private void download(UpdateFeed info,int id)throws Exception{
+        private void download(UpdateFeed info,int id,UpdateFeed.Connection connection)throws Exception{
             if(apk.isFile()&&metadata.isFile()){
                 try{validate(info,apk);return;}catch(Exception invalid){metadata.delete();apk.delete();}
             }
@@ -202,7 +210,7 @@ public final class AppUpdates extends JobService {
                 try(FileOutputStream out=new FileOutputStream(file)){
                     if(mock){
                         try(InputStream in=app.getAssets().open("test-update.apk")){UpdateFeed.transfer(in,out,info.size,watch);}
-                    }else UpdateFeed.fetch(info.address(),out,info.size,watch);
+                    }else UpdateFeed.fetch(info.address(),out,info.size,watch,connection);
                     out.getFD().sync();
                 }
                 live(id);validate(info,file);live(id);
@@ -211,6 +219,9 @@ public final class AppUpdates extends JobService {
             }finally{file.delete();}
         }
         boolean check(boolean manual,boolean fetch,Runnable done){
+            return check(manual,fetch,done,java.net.URL::openConnection);
+        }
+        boolean check(boolean manual,boolean fetch,Runnable done,UpdateFeed.Connection connection){
             if(running||phase.equals("installing")||!manual&&!auto){send();return false;}
             if(mock&&!fixture){
                 when=stamp(System.currentTimeMillis());set("latest");return false;
@@ -218,6 +229,7 @@ public final class AppUpdates extends JobService {
             long age=System.currentTimeMillis()-prefs.getLong("last",0);
             boolean recent=!manual&&age>=0&&age<INTERVAL;
             boolean cached=recent&&prefs.getInt("target",0)>code&&metadata.isFile()&&apk.isFile();
+            if(fixture)android.util.Log.i("CDZMock","Update check recent="+recent+" cached="+cached);
             if(recent&&prefs.getInt("target",0)<=code){pending=null;set("latest");return false;}
             if(cached&&pending!=null&&phase.matches("ready|permission")){tryAuto();return false;}
             final UpdateFeed before=pending;
@@ -230,14 +242,14 @@ public final class AppUpdates extends JobService {
                     if(cached){
                         try{info=UpdateFeed.verify(UpdateFeed.read(new FileInputStream(metadata),2048),key());}
                         catch(Exception invalid){metadata.delete();throw new GeneralSecurityException();}
-                    }else info=latest();
+                    }else info=latest(connection);
                     live(id);
                     final UpdateFeed result=info;
                     boolean newer=info.code>code;
                     boolean get=newer&&transfer&&(!fetch||before!=null&&before.code==info.code);
                     if(get){
                         main.post(()->{if(sequence==id){pending=result;set("download");}});
-                        download(info,id);
+                        download(info,id,connection);
                     }
                     if(!newer){metadata.delete();apk.delete();}
                     live(id);
@@ -255,7 +267,8 @@ public final class AppUpdates extends JobService {
                         if(fixture&&a!=null)a.milestone("Update fixture ready "+result.code+" "+phase);
                         if(!tryAuto())notifyOnce();
                     });
-                }catch(Exception e){
+                }catch(Exception|LinkageError e){
+                    if(fixture)android.util.Log.i("CDZMock","Update fixture failed "+e.getClass().getSimpleName());
                     main.post(()->{
                         if(sequence!=id)return;
                         finish();pending=null;
@@ -326,6 +339,7 @@ public final class AppUpdates extends JobService {
                         if(!prefs.edit().putInt("session",session).putString("action",action).putBoolean("manual",manual).commit())
                             throw new IOException();
                         update.commit(receiver.getIntentSender());
+                        if(mock)android.util.Log.i("CDZMock","Update submitted to Android");
                     }
                 }catch(Exception e){
                     if(session>=0)try{installer.abandonSession(session);}catch(Exception ignored){}

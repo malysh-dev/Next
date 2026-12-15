@@ -3,6 +3,9 @@ using System.IO;
 using System.Threading;
 using Cdz;
 
+// Match the desktop entry assembly in src/Data.cs so HTTPS uses the same system defaults.
+[assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
+
 // Exercise the same .NET implementation used by the desktop client, without launching a setup.
 static class Published {
   public static void Main(string[] args){

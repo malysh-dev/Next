@@ -2,7 +2,9 @@ param(
     [string]$Sdk=$env:ANDROID_SDK_ROOT,
     [string]$Jdk=$env:JAVA_HOME,
     [string]$OutFile="dist\3-android\CDZ-Android.apk",
-    [switch]$TestMode
+    [switch]$TestMode,
+    [switch]$NextFixture,
+    [switch]$WithUpdate
 )
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -16,7 +18,8 @@ if(!(Test-Path -LiteralPath $platform) -or !(Test-Path -LiteralPath "$bt\aapt2.e
     throw 'Install JDK 21, Android SDK Platform 35 and Android Build Tools 35.0.0. Specify -Jdk and -Sdk if needed.'
 }
 $stage=Join-Path $private ("compile-"+[guid]::NewGuid().ToString('N'))
-if($TestMode){$OutFile='artifacts\android\CDZ-Test.apk'}
+if(($NextFixture -or $WithUpdate) -and (!$TestMode -or ($NextFixture -and $WithUpdate))){throw 'Update fixtures require a separate mock package'}
+if($TestMode){$OutFile=if($NextFixture){'artifacts\android\CDZ-Test-Next.apk'}else{'artifacts\android\CDZ-Test.apk'}}
 $dest=[IO.Path]::GetFullPath((Join-Path $root $OutFile))
 New-Item $stage,"$stage\assets","$stage\classes","$stage\dex","$stage\gen",(Split-Path $dest -Parent) -ItemType Directory -Force | Out-Null
 function Invoke-BuildTool([string]$program,[string[]]$params){
@@ -33,7 +36,16 @@ if($TestMode){$key=Join-Path $store 'cdz-test.p12';$pass=Join-Path $store 'cdz-t
 try{
     $manifest=[IO.File]::ReadAllText("$src\AndroidManifest.xml")
     if($TestMode){$manifest=$manifest.Replace('package="dev.malysh.cdz"','package="dev.malysh.cdz.mock"')}
+    if($WithUpdate -or $NextFixture){
+        $code=1+[int]([regex]::Match($manifest,'versionCode="(\d+)"').Groups[1].Value)
+        $version='{0}.{1}.{2}' -f [Math]::Floor($code/10000),[Math]::Floor(($code%10000)/100),($code%100)
+        if($NextFixture){
+            $manifest=$manifest -replace 'versionCode="\d+"',("versionCode="+'"'+$code+'"')
+            $manifest=$manifest -replace 'versionName="[^"]+"',("versionName="+'"'+$version+'"')
+        }
+    }
     Save-Utf8File "$stage\AndroidManifest.xml" $manifest
+    Copy-Item -LiteralPath "$root\updates\verify.txt" -Destination "$stage\assets\verify.txt"
     Copy-Item -LiteralPath "$src\res" -Destination "$stage\res" -Recurse
     if($TestMode){
         $testValues=[IO.File]::ReadAllText("$stage\res\values\resources.xml").Replace('>ЦДЗ<','>ЦДЗ Тест<')
@@ -50,6 +62,20 @@ try{
     $extra='<script src="catalog.js" defer></script><script src="library.js" defer></script><script src="mobile.js" defer></script>'
     if($TestMode){
         Copy-Item -LiteralPath "$root\tests\mobile-demo.js" "$stage\assets"
+        if($WithUpdate){
+            $next=Get-Item -LiteralPath "$root\artifacts\android\CDZ-Test-Next.apk"
+            $badging=& "$bt\aapt2.exe" dump badging $next.FullName
+            if($LASTEXITCODE -or !$badging[0].StartsWith("package: name='dev.malysh.cdz.mock' versionCode='$code' versionName='$version' ")){throw 'Build the next mock APK first'}
+            $digest=(Get-FileHash -LiteralPath $next.FullName).Hash.ToLowerInvariant()
+            $testKey=[Security.Cryptography.RSA]::Create(3072)
+            try{
+                $body=(@('CDZ Update 1',"version=$version",("windows=10485760 "+('0'*64)),"android=$($next.Length) $digest") -join [char]10)+[char]10
+                $signature=$testKey.SignData([Text.Encoding]::ASCII.GetBytes($body),[Security.Cryptography.HashAlgorithmName]::SHA256,[Security.Cryptography.RSASignaturePadding]::Pkcs1)
+                Save-Utf8File "$stage\assets\verify.txt" ([Convert]::ToBase64String($testKey.ExportParameters($false).Modulus))
+                Save-Utf8File "$stage\assets\test-update.txt" ($body+'signature='+[Convert]::ToBase64String($signature)+[char]10)
+                Copy-Item -LiteralPath $next.FullName "$stage\assets\test-update.apk"
+            }finally{$testKey.Dispose()}
+        }
         Invoke-BuildTool 'node' @("$root\tests\reader.cjs","$stage\assets\reader-sample.txt")
         $extra='<script src="mobile-demo.js" defer></script>'+$extra
     }
@@ -84,7 +110,7 @@ try{
     $package=[IO.Compression.ZipFile]::OpenRead("$stage\final.apk")
     try{
         if($package.Entries.FullName -match '\\'){throw 'Invalid APK path separator'}
-        if(!$TestMode -and ($package.GetEntry('assets/mobile-demo.js') -or $package.GetEntry('assets/reader-sample.txt'))){throw 'Test data in release'}
+        if(!$TestMode -and ($package.GetEntry('assets/mobile-demo.js') -or $package.GetEntry('assets/reader-sample.txt') -or $package.Entries.FullName -match 'test-update')){throw 'Test data in release'}
         foreach($file in (Get-ChildItem -LiteralPath "$stage\assets" -File)){
             $entry=$package.GetEntry('assets/'+$file.Name)
             if(!$entry){throw "Missing Android asset: $($file.Name)"}

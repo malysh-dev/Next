@@ -310,7 +310,50 @@ const studio=(()=>{
   }
   const switches=['newAlerts','solutionAlerts','reminder','quiet'];
   const times=['remindAt','quietFrom','quietTo'];
+  let updateInfo=null;
+  function showUpdate(u){
+    if(!u)return;
+    updateInfo=u;
+    const active=u.enabled===true,supported=u.supported!==false;
+    const phase=u.phase,current=u.current||'',next=u.latest||'';
+    const downloading=phase==='download',pending=phase==='available'||phase==='ready'||phase==='permission';
+    const busy=downloading||phase==='checking'||phase==='installing';
+    const percent=Math.max(0,Math.min(100,Number(u.percent)||0));
+    const hint=!supported?'Для автообновления установите ЦДЗ из официального выпуска.':
+      !active?'Проверить и установить новую версию можно вручную.':
+      android?'Загружать новые версии с GitHub. Android может попросить разрешение на установку.':
+      'Скачивать с GitHub и устанавливать при выходе или после двух минут в трее.';
+    $('updateHint').textContent=hint;
+    $('autoUpdate').disabled=!supported||phase==='installing';
+    $('autoUpdate').checked=active;
+    $('versionMark').textContent='ЦДЗ'+(current?' '+current:'');
+    let message=({
+      checking:'Проверяем GitHub…',latest:'Установлена последняя версия',
+      available:'Доступна версия '+next,download:'Загрузка '+next+' · '+percent+'%',
+      ready:active&&!android?'Версия '+next+' установится при выходе':'Версия '+next+' готова к установке',
+      permission:'Для версии '+next+' разрешите установку из ЦДЗ в настройках Android.',
+      installing:'Устанавливаем '+next+'…',
+      invalid:'Не удалось подтвердить подлинность обновления. Установка отменена.',
+      network:'Нет связи с GitHub. Повторите проверку позже.',
+      storage:'Не удалось сохранить обновление. Проверьте свободное место.',
+      failed:'Обновление не установлено. Попробуйте ещё раз.',
+      cancelled:'Установка отменена. Можно повторить проверку.'
+    })[phase]||'';
+    if(phase==='latest'&&u.when)message+=' · '+u.when.replace(/\.\d{4} /,'\u00a0')+'\u00a0мск';
+    if($('updateStatus').textContent!==message)$('updateStatus').textContent=message;
+    show('updateProgress',downloading);$('updateProgress').value=percent;
+    show('checkUpdate',supported&&!pending);
+    $('checkUpdate').disabled=busy;
+    $('checkUpdate').textContent=phase==='checking'?'Проверяем…':'Проверить сейчас';
+    show('installUpdate',supported&&pending);
+    $('installUpdate').textContent=phase==='available'?'Скачать':phase==='permission'?'Разрешить':'Установить сейчас';
+    for(const id of ['prefs','phoneSettings','miniPrefs']){
+      $(id).classList.toggle('updateWaiting',pending);
+      $(id).setAttribute('aria-label',pending?'Настройки, доступно обновление':'Настройки');
+    }
+  }
   function syncState(m){
+    showUpdate(m.update);
     live=!!m.ready;
     if(typeof m.visible==='boolean')document.body.classList.toggle('sleeping',!m.visible);
     if(live&&palette()!==showingScheme){showingScheme=palette();send('theme',{text:showingScheme})}
@@ -356,6 +399,10 @@ const studio=(()=>{
     $('phoneSettings').setAttribute('aria-pressed',String($('settingsModal').open));
   }
   function receive(m){
+    if(m.type==='update')showUpdate(m);
+    if(m.type==='showUpdates'&&!document.querySelector('dialog[open]')){
+      openSettings();$('autoUpdate').focus();$('updates').scrollIntoView({block:'center'});
+    }
     if(m.type==='nearest')setDay(closest());
     if(m.type==='setupAI')openSettings('ai');
     if(m.type==='visibility'){document.body.classList.toggle('sleeping',!m.visible);videoGate();playMedia()}
@@ -398,6 +445,17 @@ const studio=(()=>{
     $('connectDiary').onclick=()=>{$('settingsModal').close();send('open')};
     $('toStudio').onclick=()=>{$('settingsModal').close();$('themes').showModal()};
     $('toAI').onclick=()=>openSettings('ai');
+    $('autoUpdate').onchange=e=>send('autoUpdate',{value:e.target.checked});
+    $('checkUpdate').onclick=()=>send('checkUpdate');
+    $('installUpdate').onclick=()=>{
+      if(!updateInfo)return;
+      if(updateInfo.phase!=='ready'){send('installUpdate');return}
+      const text=android?'Android может попросить подтверждение. Сохраните изменения перед установкой.':
+        'Сохраните изменения. ЦДЗ закроется и откроется снова после установки.';
+      confirmAction('Установить ЦДЗ '+updateInfo.latest+'?',text,'Установить',()=>send('installUpdate'));
+    };
+    window.cdzSafeToUpdate=()=>!timer.end&&!importing&&!document.querySelector('dialog[open]')&&
+      page==='agenda'&&!state.openTab&&!state.split&&!state.working&&!state.scanning;
     $('prefs').onclick=$('phoneSettings').onclick=$('miniPrefs').onclick=()=>openSettings();
     $('phoneStyle').onclick=()=>$('themes').showModal();
     $('phoneScan').onclick=()=>send('open');

@@ -54,7 +54,8 @@ function Install-CdzOnRunner {
 Install-CdzOnRunner
 $null=New-Item -ItemType Directory -Path $profilePath
 'fixture' | Set-Content -LiteralPath $probe
-Install-CdzOnRunner
+& (Join-Path $PSScriptRoot 'updates.ps1') -RunnerInstall
+Test-CdzInstallation
 if ((Get-Content -LiteralPath $probe -Raw).Trim() -ne 'fixture') {throw 'Upgrade changed the profile'}
 $remove=Join-Path $target 'unins000.exe'
 if (!(Test-Path -LiteralPath $remove)) {throw 'Missing uninstaller'}

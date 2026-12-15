@@ -69,6 +69,8 @@ Name: "{userprograms}\ЦДЗ"; Filename: "{app}\CDZ.exe"; WorkingDir: "{app}"; C
 Name: "{userdesktop}\ЦДЗ"; Filename: "{app}\CDZ.exe"; WorkingDir: "{app}"; Comment: "Домашние задания из МЭШ"; Tasks: desktopicon
 
 [Run]
+Filename: "{app}\CDZ.exe"; Flags: nowait; Check: RestartOpen
+Filename: "{app}\CDZ.exe"; Parameters: "--background"; Flags: nowait; Check: RestartTray
 Filename: "{app}\CDZ.exe"; Description: "Открыть ЦДЗ"; Flags: nowait postinstall skipifsilent; Check: HasWebView
 Filename: "https://developer.microsoft.com/microsoft-edge/webview2/"; Description: "Для запуска нужен WebView2 Runtime. Открыть страницу Microsoft"; Flags: shellexec nowait postinstall skipifsilent; Check: not HasWebView
 
@@ -84,6 +86,16 @@ end;
 function HasWebView: Boolean;
 begin
   Result := HasRuntimeAt(HKLM32) or HasRuntimeAt(HKCU);
+end;
+
+function RestartOpen: Boolean;
+begin
+  Result := WizardSilent and HasWebView and (ExpandConstant('{param:CDZRETURN|}') = 'open');
+end;
+
+function RestartTray: Boolean;
+begin
+  Result := WizardSilent and HasWebView and (ExpandConstant('{param:CDZRETURN|}') = 'tray');
 end;
 
 procedure CurUninstallStepChanged(Step: TUninstallStep);

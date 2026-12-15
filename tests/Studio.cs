@@ -18,7 +18,8 @@ namespace Cdz {
         const fixed='2027-03-15';
         const copyRow=r=>({...r,due:jump(fixed,Math.round((dateFor(r.due)-dateFor(work.today))/86400000)),done:r.subject==='Биология'});
         const sample={...work,today:fixed,moscowHour:16,notes:work.notes.map(copyRow),days:[]};
-        const desk={...state,items:state.items.map(copyRow),lastCheck:'15.03.2027 15:18',lastGood:'15.03.2027 15:18'};
+        const desk={...state,items:state.items.map(copyRow),lastCheck:'15.03.2027 15:18',lastGood:'15.03.2027 15:18',
+          update:{...state.update,enabled:true,supported:true,phase:'latest',when:'15.03.2027 15:19'}};
         window.demoRender=()=>{
           updateWork(sample);state=desk;studio.syncState(desk);manualDay=false;expanded.clear();month='';daySignature='';calSignature='';render();$('canvas').scrollTop=0;
         };
@@ -29,6 +30,10 @@ namespace Cdz {
       await WaitJs("work.theme==='dark'&&document.documentElement.classList.contains('monoIcons')&&getComputedStyle(document.documentElement).getPropertyValue('--accent')==='#ffffff'","white accent on graphite");
       await Js("demoRender()");
       await SavePreview("showcase-desk");
+      await Js("$('prefs').click();document.activeElement?.blur()");
+      await WaitJs("$('settingsModal').open&&$('versionMark').textContent.includes('ЦДЗ ')&&$('updateStatus').textContent.includes('15:19')&&$('autoUpdate').checked","synthetic updates screenshot");
+      await SavePreview("showcase-updates");
+      await Js("$('settingsModal').close()");
       await Js("$('wall-rain').click();demoRender()");
       await WaitJs("document.documentElement.dataset.scene==='rain'&&$('rainLayer').querySelector('canvas')?.width>1","procedural rain wallpaper");
       await Task.Delay(750);
@@ -165,6 +170,24 @@ namespace Cdz {
     async Task CheckStudio(){
       pulse.Stop();
       await Js("window.cdzFailure='';window.onerror=message=>{window.cdzFailure=String(message)};window.onunhandledrejection=e=>{window.cdzFailure=String(e.reason)};");
+      await Js("$('prefs').click()");
+      await WaitJs("!$('autoUpdate').disabled&&$('autoUpdate').checked&&$('versionMark').textContent.includes('"+Installed.ToString(3)+"')&&!cdzSafeToUpdate()","updates on by default and no idle restart with a dialog");
+      await Js("$('autoUpdate').click()");
+      await WaitJs("!$('autoUpdate').checked&&$('updateHint').textContent.includes('вручную')","disable automatic installation");
+      Expect(!Data.Load().autoUpdate&&Data.Restore("{}").autoUpdate,"upgrade setting persists, existing profiles opt in by default");
+      await Js("$('checkUpdate').click()");
+      await WaitJs("!$('autoUpdate').checked&&$('updateStatus').textContent.includes('последняя версия')","manual check while disabled");
+      await Js("$('autoUpdate').click()");
+      await WaitJs("$('autoUpdate').checked&&$('updateStatus').textContent.includes('последняя версия')","resume automatic updates");
+      await SavePreview("updates-desktop");
+      await Js("studio.receive({type:'update',current:'3.2.0',latest:'3.2.1',phase:'download',enabled:true,percent:48})");
+      await WaitJs("$('checkUpdate').disabled&&!$('updateProgress').hidden&&$('updateProgress').value===48","signed file transfer in progress");
+      await Js("studio.receive({type:'update',current:'3.2.0',latest:'3.2.1',phase:'ready',enabled:true});$('installUpdate').click()");
+      await WaitJs("$('confirm').open&&$('confirmHeading').textContent.includes('3.2.1')","manual restart requires confirmation");
+      await Js("$('confirm').close('cancel');studio.receive({type:'update',current:'3.2.0',phase:'invalid',enabled:true})");
+      await WaitJs("$('installUpdate').hidden&&!$('checkUpdate').disabled&&$('updateStatus').textContent.includes('подлинность')","unsigned file cannot be installed");
+      await Js("$('settingsModal').close()");
+      Send();
       await Js("$('collapse').click()");
       await WaitJs("document.documentElement.classList.contains('collapsed')&&$('rail').clientWidth<=80&&$('collapse').getAttribute('aria-expanded')==='false'","collapse side panel");
       await Js("$('designBtn').click();document.querySelector('[data-theme-choice=ink]').click();$('themes').close()");
@@ -335,6 +358,10 @@ namespace Cdz {
         foreach(string pane in new[]{"base","ai","alerts"}){
           await Js("document.querySelector('[data-pref="+pane+"]').click()");
           await WaitJs("$('settingsModal').scrollWidth<=$('settingsModal').clientWidth+1","settings "+pane+" at "+size.Width);
+          if(pane=="base"){
+            await WaitJs("$('updates').scrollWidth<=$('updates').clientWidth+1&&$('checkUpdate').getBoundingClientRect().right<=innerWidth","update controls fit "+size.Width);
+            if(size.Width==360)await SavePreview("updates-mobile");
+          }
         }
         await Js("$('settingsModal').close();document.querySelector('#written .task').click()");
         await WaitJs("$('canvas').scrollWidth<=$('canvas').clientWidth+1","opened answer fits "+size.Width);

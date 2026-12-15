@@ -34,7 +34,7 @@ foreach($name in 'index.html','app.js','agenda.js','shelf.js','shelf.css','liqui
 foreach($name in 'diary.js','numbers.js','question.js'){
     Copy-Item -LiteralPath "scripts\$name" -Destination "$OutDir\scripts" -Force
 }
-$flags=@('/nologo','/resource:ui\catalog.js,CdzCatalog','/target:winexe','/platform:x64','/optimize+','/codepage:65001','/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.Core.dll','/r:System.Web.Extensions.dll','/r:System.Security.dll',"/r:$dll.Core.dll","/r:$dll.WinForms.dll","/out:$OutDir\CDZ.exe",'/win32manifest:src\app.manifest')
+$flags=@('/nologo','/resource:updates\verify.txt,CdzUpdateKey','/resource:ui\catalog.js,CdzCatalog','/target:winexe','/platform:x64','/optimize+','/codepage:65001','/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.Core.dll','/r:System.Web.Extensions.dll','/r:System.Security.dll',"/r:$dll.Core.dll","/r:$dll.WinForms.dll","/out:$OutDir\CDZ.exe",'/win32manifest:src\app.manifest')
 $flags+='/r:System.IO.Compression.dll'
 if (Test-Path ui\icon.ico) { $flags+='/win32icon:ui\icon.ico' }
 & $compiler @flags src\*.cs

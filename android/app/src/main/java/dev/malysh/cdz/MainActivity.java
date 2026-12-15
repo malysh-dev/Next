@@ -42,6 +42,13 @@ public final class MainActivity extends Activity {
     boolean stopped,foreground,near,showTestNotice,initialData;
     String theme="glass";
     boolean mock(){return getPackageName().endsWith(".mock");}
+    AppUpdates.Manager updates;
+    void showUpdates(){
+        if(initialData&&getIntent().getBooleanExtra("showUpdates",false)){
+            getIntent().removeExtra("showUpdates");
+            send(object("type","showUpdates"));
+        }
+    }
     void milestone(String event){if(mock())android.util.Log.i("CDZMock",event);}
     boolean showing(){return browserPane!=null&&browserPane.getVisibility()==View.VISIBLE;}
     int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
@@ -65,9 +72,11 @@ public final class MainActivity extends Activity {
         super.onNewIntent(i);setIntent(i);near=i.getBooleanExtra("nearest",false);
         if(near&&offline!=null){offline.home();return;}
         if(near){showDesk();requestDate();}
+        showUpdates();
     }
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);
+        updates=AppUpdates.get(this);
         near=getIntent().getBooleanExtra("nearest",false);
         root=new FrameLayout(this);root.setBackgroundColor(Color.rgb(15,27,48));setContentView(root);
         if(Build.VERSION.SDK_INT>=30){
@@ -344,13 +353,15 @@ public final class MainActivity extends Activity {
                 break;
             case "ready":
                 milestone("Desk ready");initialData=true;visible();requestDate();
+                updates.ready(this,mock()&&getIntent().getIntExtra("runChecks",0)==3);
+                showUpdates();
                 if(mock()&&getIntent().hasExtra("runChecks")){
                     for(String id:new String[]{"diary","numbers","question"}){
                         if(script(id).trim().isEmpty())throw new IOException();
                     }
                     milestone("Diary assets ready");
                     int round=getIntent().getIntExtra("runChecks",0);
-                    local.evaluateJavascript("window.checkPhone("+round+")",null);
+                    if(round!=3)local.evaluateJavascript("window.checkPhone("+round+")",null);
                 }
                 break;
             case "save":{
@@ -414,6 +425,10 @@ public final class MainActivity extends Activity {
             case "read":case "numbers":examRead(t,a,op.equals("numbers"));break;
             case "closeTest":closeExam();break;
             case "cancel":services.cancel();break;
+            case "autoUpdate":updates.toggle(a.optBoolean("value",false));break;
+            case "checkUpdate":updates.check(true,false,null);break;
+            case "installUpdate":updates.manual(this);break;
+            case "updateIdle":updates.idle(this,a.optBoolean("value",false));break;
             case "hide":moveTaskToBack(true);break;
             case "copy":
                 if(!text.isEmpty()&&text.length()<=110000){
@@ -534,6 +549,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onResume(){
         super.onResume();foreground=true;
+        updates.attach(this);
         if(local!=null)local.onResume();
         if(current!=null)current.onResume();
         if(scanner!=null)scanner.onResume();
@@ -546,7 +562,12 @@ public final class MainActivity extends Activity {
         if(scanner!=null)scanner.onPause();
         super.onPause();
     }
+    @Override public void onStop(){
+        super.onStop();
+        updates.background(this);
+    }
     @Override public void onDestroy(){
+        updates.detach(this);
         stopped=true;services.cancel();scanToken++;main.removeCallbacksAndMessages(null);
         if(choose!=null)choose.onReceiveValue(null);
         if(port!=null)try{port.close();}catch(Exception ignored){}

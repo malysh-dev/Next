@@ -14,6 +14,7 @@ using Microsoft.Win32;
 
 namespace Cdz {
   static class Program {
+    internal static Action AfterExit;
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h,int id,IntPtr wp,IntPtr lp);
     [DllImport("user32.dll")] public static extern int RegisterWindowMessage(string name);
     public static readonly int Wake=RegisterWindowMessage("CdzDesk.Activate.821F0D8.2");
@@ -30,6 +31,7 @@ namespace Cdz {
         try {Application.Run(new Desk(args.Contains("--background")));}
         catch(Exception ex){MessageBox.Show("Не удалось открыть приложение. "+ex.GetType().Name,"ЦДЗ",MessageBoxButtons.OK,MessageBoxIcon.Error);}
       }
+      if(AfterExit!=null)AfterExit();
     }
   }
   public class MessageIn {
@@ -93,7 +95,8 @@ namespace Cdz {
       tray.ContextMenuStrip=menu;tray.Visible=true;
       Resize+=(s,e)=>{if(WindowState==FormWindowState.Minimized&&ready){Hide();return;}Arrange();};
       Shown+=Initialize;
-      VisibleChanged+=(s,e)=>{if(ready)Post(new {type="visibility",visible=Visible});};
+      VisibleChanged+=(s,e)=>{if(!Visible)hiddenSince=DateTime.UtcNow;if(ready)Post(new {type="visibility",visible=Visible});};
+      FormClosing+=(s,e)=>FinishUpdate(e.CloseReason);
       FormClosing+=(s,e)=>{closed=true;lifetime.Cancel();pulse.Stop();tray.Visible=false;tray.Dispose();if(widget!=null&&!widget.IsDisposed)widget.Close();};
       Arrange();
     }
@@ -171,7 +174,9 @@ namespace Cdz {
 #endif
         ready=true;
         if(background)Hide();
+        UpdateTick();
         pulse.Tick+=async(s,e)=>{
+          UpdateTick();
           RefreshTime();
           CheckLogin();
           if(!scanning&&!working&&data.hourly&&DateTime.UtcNow>=nextScan)await Scan();
@@ -216,7 +221,7 @@ namespace Cdz {
         displayAnswer=Models.Display(d),canFind=OnExam()&&d.question.number>0&&d.question.stamp==QuestionStamp(d.question)});
       ui.CoreWebView2.PostWebMessageAsJson(Data.Pack(new {type="state",ready,notice,stage,connected,split,inTest,scanning,working,selected,progress,total,lastDraft,waitText,
         host=Host(Browser),openTab=test.Source!=null&&test.Source.AbsoluteUri!="about:blank",hourly=data.hourly,autoStart=AutoStart,
-        retry=PauseLabel(NextAI),
+        retry=PauseLabel(NextAI),update=UpdateState(),
         data.alerts,ai=AIState(),visible=Visible,data.lastGood,data.lastCheck,items=data.items,drafts=drafts.ToList()}));
     }
     void Toast(string content){
@@ -249,6 +254,9 @@ namespace Cdz {
           case "scan":await Scan();break;
           case "hourly":data.hourly=msg.value;nextScan=DateTime.UtcNow.AddHours(1);Save();Send();break;
           case "startup":AutoStart=msg.value;Send();break;
+          case "autoUpdate":SetAutoUpdate(msg.value);break;
+          case "checkUpdate":CheckUpdate(true);break;
+          case "installUpdate":InstallUpdateNow();break;
           case "theme":if(new[]{"dark","paper","glass","forest","ink","plum","ice","dune","mint","lilac"}.Contains(msg.text)){data.theme=msg.text;ApplyTheme();Save();Send();}break;
           case "alerts":ChangeAlerts(msg);break;
           case "testAlert":Notify("Уведомления включены. Это проверка.",false,true);Toast("Отправлено пробное уведомление Windows.");break;

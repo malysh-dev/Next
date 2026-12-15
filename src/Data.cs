@@ -66,7 +66,7 @@ namespace Cdz {
     public List<Item> items=new List<Item>();
     public List<Draft> drafts=new List<Draft>();
     public string lastCheck="", lastGood="", lastProbe="", lastStatus="";
-    public bool hourly=true;
+    public bool hourly=true,autoUpdate=true;
     public List<Note> notes=new List<Note>();
     public List<string> days=new List<string>();
     public bool prepare, imported;

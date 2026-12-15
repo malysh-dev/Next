@@ -366,14 +366,26 @@
     <section id="baseSection" class="prefPage">
       <h3>Дневник</h3>
       <button id="connectDiary" class="settingsRow"><svg aria-hidden="true"><use href="#calendar"/></svg><span>Дневник МЭШ<small id="meshState">Открыть страницу входа</small></span><svg aria-hidden="true"><use href="#open"/></svg></button>
-      <label class="option" id="startupRow"><span>Запускать вместе с Windows<small>При входе программа появится в трее.</small></span><input id="startup" type="checkbox" role="switch"></label>
       <label class="option"><span>Проверять каждый час<small id="hourlyInfo">Проверять дневник при открытии и каждый час, пока приложение работает.</small></span><input id="hourly" type="checkbox" role="switch"></label>
+      <h3>Приложение</h3>
+      <label class="option" id="startupRow"><span>Запускать вместе с Windows<small>При входе программа появится в трее.</small></span><input id="startup" type="checkbox" role="switch"></label>
+      <div id="updates" role="group" aria-labelledby="updateTitle">
+        <label class="option"><span><span id="updateTitle">Автообновление</span><small id="updateHint">Проверять новые версии ЦДЗ на GitHub.</small></span><input id="autoUpdate" type="checkbox" role="switch" aria-describedby="updateHint" disabled></label>
+        <div class="updateRow">
+          <div class="updateText">
+            <strong id="versionMark">ЦДЗ</strong>
+            <small id="updateStatus" role="status" aria-live="polite"></small>
+          </div>
+          <button type="button" class="outline" id="checkUpdate" disabled>Проверить сейчас</button>
+          <button type="button" class="primary" id="installUpdate" hidden>Обновить</button>
+        </div>
+        <progress id="updateProgress" aria-label="Загрузка обновления" max="100" value="0" hidden></progress>
+      </div>
       <button class="settingsRow" id="toStudio"><svg aria-hidden="true"><use href="#palette"/></svg><span>Оформление<small>Тема, фон, виджеты и шрифты</small></span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
       <button class="settingsRow" id="toAI"><svg aria-hidden="true"><use href="#cloud"/></svg><span>Подключение ИИ<small id="aiShort">Настроить OpenCode</small></span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
       <button class="settingsRow" id="moveOpen"><svg aria-hidden="true"><use href="#sendFile"/></svg><span>Перенос записей<small>Открыть готовые ответы на другом устройстве</small></span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
       <p id="desktopAdvice">Сверните окно, чтобы оставить программу в трее. Крестик завершает работу.</p>
       <button id="hide" class="outline">Свернуть в трей</button>
-      <small class="versionMark">ЦДЗ · 3.1</small>
     </section>
     <section id="aiSection" class="prefPage" hidden>
       <h3>Подключение ИИ</h3>

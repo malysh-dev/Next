@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path');
 process.chdir(path.join(__dirname,'..'));
 const {Resvg}=require(require.resolve('@resvg/resvg-js',{paths:[__dirname,path.resolve('.tools/art')]}));
 fs.mkdirSync('docs',{recursive:true});
-for(const key of ['desk','phone','style','ink','shelf','rain']){
+for(const key of ['desk','phone','style','ink','shelf','rain','updates']){
   fs.copyFileSync('artifacts/test/showcase-'+key+'.png','docs/'+key+'.png');
 }
 function embed(key){return 'data:image/png;base64,'+fs.readFileSync('docs/'+key+'.png').toString('base64')}

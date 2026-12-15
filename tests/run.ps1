@@ -1,9 +1,10 @@
 param([switch]$Catalog)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
+& .\tests\updates.ps1
 & .\build.ps1 -OutDir 'artifacts\test'
 $compiler="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-$flags=@('/nologo','/resource:ui\catalog.js,CdzCatalog','/target:exe','/platform:x64','/codepage:65001','/r:System.Drawing.dll','/r:System.Core.dll','/r:System.Web.Extensions.dll','/r:System.Security.dll')
+$flags=@('/nologo','/resource:updates\verify.txt,CdzUpdateKey','/resource:ui\catalog.js,CdzCatalog','/target:exe','/platform:x64','/codepage:65001','/r:System.Drawing.dll','/r:System.Core.dll','/r:System.Web.Extensions.dll','/r:System.Security.dll')
 & $compiler @flags /d:TESTS /out:.tools\Checks.exe src\Data.cs src\Models.cs src\Cloud.cs src\Notes.cs src\Books.cs src\Shelf.cs src\Diagrams.cs src\Literature.cs tests\Checks.cs
 if($LASTEXITCODE){throw 'Checks compilation failed'}
 $flags+='/r:System.IO.Compression.dll'

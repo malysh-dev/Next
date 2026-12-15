@@ -505,6 +505,8 @@
         info.selected=row?.id||'';post('open',{text:row?.url||home});return;
       }
       case 'hide':case 'closeTest':case 'testAlert':case 'widget':case 'timerFinished':post(m.action);return;
+      case 'autoUpdate':post('autoUpdate',{value:!!value});return;
+      case 'checkUpdate':case 'installUpdate':post(m.action);return;
       case 'focus':post('focus',{end:m.end||0});return;
       case 'tab':post('tab',{value});return;
       case 'list':emit('nearest');return;
@@ -645,7 +647,11 @@
       exam=m.page;info.host=m.host;info.inTest=m.inTest;info.openTab=m.exam;info.examPage=!!exam;
       if(loaded)render();return;
     }
-    if(m.type==='visibility'){awake=info.visible=!!m.visible;if(awake)periodic()}
+    if(m.type==='visibility'){
+      awake=info.visible=!!m.visible;
+      if(awake)periodic();
+      else post('updateIdle',{value:!!(loaded&&!busy()&&!info.openTab&&!info.host&&window.cdzSafeToUpdate?.())});
+    }
     if(m.type==='takeQuestion'){act({action:'read'});return}
     if(m.type==='backToDesk'){
       if(info.host==='school.mos.ru'&&!info.connected&&!busy())scan();

@@ -198,7 +198,23 @@ html .swatch[data-accent=auto]{background:conic-gradient(#69adff,#9184f2,#ef93e7
 .settingsRow span{flex:1;min-width:0;overflow-wrap:anywhere}
 .settingsRow svg:last-child{width:17px;color:var(--secondary)}
 #hide,#checkAI{margin:13px 0;width:100%}
-.versionMark{display:block;color:var(--faint)}
+#updates{padding-block-end:3px;border-block-end:1px solid var(--rule)}
+#updates .option{border-bottom:0;padding-bottom:5px}
+.updateRow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:6px 0 10px}
+.updateText{display:grid;gap:3px;flex:1 1 158px;min-width:0;line-height:1.35;overflow-wrap:anywhere}
+.updateText strong{font-size:.92rem;font-weight:600;font-variant-numeric:tabular-nums}
+#updateStatus{display:block;color:var(--secondary);font-size:.84rem;font-weight:440;text-wrap:pretty}
+#updateStatus:empty{display:none}
+.updateRow button{max-width:100%;margin:0;min-height:40px;line-height:1.35;white-space:normal}
+#updateProgress{display:block;width:100%;height:5px;margin:2px 0 8px;accent-color:var(--accent);border:0;border-radius:4px;overflow:hidden}
+#updateProgress::-webkit-progress-bar{background:var(--rule)}
+#updateProgress::-webkit-progress-value{background:var(--accent)}
+:is(#prefs,#phoneSettings,#miniPrefs).updateWaiting{position:relative}
+:is(#prefs,#phoneSettings,#miniPrefs).updateWaiting::after{content:"";position:absolute;top:7px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+@media(max-width:680px){
+ .updateRow{gap:9px}
+ .updateRow button{min-height:44px}
+}
 .aiStatus{display:flex;align-items:center;gap:8px;color:var(--secondary);margin:12px 0 17px;font-size:.9rem}
 #aiLamp{background:var(--faint);width:8px;height:8px;border-radius:50%;flex:none}
 #aiLamp.connectedLight{background:var(--green)}#aiLamp.warnLight{background:var(--warn)}

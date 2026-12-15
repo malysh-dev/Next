@@ -52,7 +52,8 @@ adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb shell dumpsys webviewupdate | sed -n '1,6p'
 adb install -t "$apk"
-javac -d "$RUNNER_TEMP" tests/AndroidFrame.java
+javac -d "$RUNNER_TEMP" tests/AndroidFrame.java tests/UpdateFeedTest.java android/app/src/main/java/dev/malysh/cdz/UpdateFeed.java
+java -cp "$RUNNER_TEMP" dev.malysh.cdz.UpdateFeedTest "$apk"
 for round in 1 2; do
   adb shell am start -W -n dev.malysh.cdz.mock/dev.malysh.cdz.MainActivity --ei runChecks "$round"
   passed=no
@@ -79,4 +80,51 @@ for round in 1 2; do
   test "$drawn" = yes
   adb shell am force-stop dev.malysh.cdz.mock
 done
+# Exercise Android's system installer on a separate, signed, offline mock app.
+# Neither a release key nor the real package name is used on the test device.
+mock=dev.malysh.cdz.mock
+mock_version(){
+  adb shell dumpsys package "$mock" | awk '/versionCode=/ && !found {split($1,v,"="); print v[2];found=1}'
+}
+start_update(){
+  adb logcat -c
+  adb shell am start -W -n "$mock/dev.malysh.cdz.MainActivity" --ei runChecks 3
+  for i in {1..40}; do
+    result=$(adb logcat -d -s CDZMock:I)
+    if grep -Eq 'Script error|Update fixture failed' <<< "$result"; then echo "$result";return 1;fi
+    if grep -Fq "Update fixture ready $next $1" <<< "$result"; then echo "$result"; return 0;fi
+    sleep 1
+  done
+  echo "$result";return 1
+}
+old=$(mock_version)
+[[ "$old" =~ ^[0-9]+$ ]]
+next=$((old+1))
+adb shell appops set "$mock" REQUEST_INSTALL_PACKAGES deny
+start_update permission
+adb shell input keyevent KEYCODE_HOME
+sleep 3
+test "$(mock_version)" = "$old"
+echo "Verified denied update permission leaves the original package installed"
+adb shell am force-stop "$mock"
+adb shell appops set "$mock" REQUEST_INSTALL_PACKAGES allow
+start_update ready
+test "$(mock_version)" = "$old"
+adb shell input keyevent KEYCODE_HOME
+for i in {1..45}; do
+  if [[ "$(mock_version)" = "$next" ]]; then break; fi
+  sleep 1
+done
+test "$(mock_version)" = "$next"
+echo "Verified signed Android self-update $old to $next"
+adb shell am start -W -n "$mock/dev.malysh.cdz.MainActivity" --ei runChecks 4
+for i in {1..45}; do
+  result=$(adb logcat -d -s CDZMock:I)
+  if grep -Eq 'Script error|Device checks failed' <<< "$result"; then echo "$result";exit 1;fi
+  if grep -Fq 'Device checks passed 4 ' <<< "$result"; then break;fi
+  sleep 1
+done
+echo "$result"
+grep -Fq 'Device checks passed 4 ' <<< "$result"
+echo 'Verified records, textbook and theme after Android update'
 finished=yes

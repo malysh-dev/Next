@@ -45,6 +45,12 @@ window.checkPhone=async round=>{
       await check(()=>work.theme==='ink'&&getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()==='#000');
       $('phoneSettings').click();$('toAI').click();
       await check(()=>!$('aiSection').hidden&&$('checkAI').disabled);
+      document.querySelector('[data-pref=base]').click();
+      await check(()=>$('autoUpdate').checked&&$('versionMark').textContent.includes('ЦДЗ '));
+      $('autoUpdate').click();
+      await check(()=>!$('autoUpdate').checked&&$('updateHint').textContent.includes('вручную'));
+      $('checkUpdate').click();
+      await check(()=>!$('autoUpdate').checked&&$('updateStatus').textContent.includes('последняя версия'));
       $('settingsModal').close();
       $('addBtn').click();$('newSubject').value='Физика';$('newTask').value='Путь при скорости 3 м/с за 2 с';
       $('addForm').requestSubmit();
@@ -55,6 +61,9 @@ window.checkPhone=async round=>{
       await sleep(2400);
     }else if(round===2){
       await check(()=>!$('schoolSetup').open&&work.shelf.configured&&work.shelf.picks[0].code==='math');
+      await check(()=>!$('autoUpdate').checked&&!$('autoUpdate').disabled);
+      $('autoUpdate').click();
+      await check(()=>$('autoUpdate').checked&&$('updateStatus').textContent.includes('последняя версия'));
       await check(()=>work.theme==='ink'&&work.notes.length===5&&work.notes.some(n=>n.answer==='6 м'));
       const pack=await transfer.seal([{subject:'Язык',due:chosen,task:'Подберите антоним',answer:'День — ночь.'}]);
       const restored=await transfer.unseal(pack.file,pack.code);
@@ -66,6 +75,10 @@ window.checkPhone=async round=>{
       await check(()=>work.theme==='ice'&&document.documentElement.dataset.mode==='light'&&getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()==='#e6f3ff');
       document.querySelector('#written .task').click();
       await check(()=>$('written').innerText.includes('x = 6'));
+    }else if(round===4){
+      await check(()=>!$('schoolSetup').open&&work.shelf.configured&&work.shelf.picks[0].code==='math');
+      await check(()=>work.theme==='ice'&&work.notes.length===5&&work.notes.some(n=>n.answer==='6 м'));
+      await check(()=>$('autoUpdate').checked&&!$('autoUpdate').disabled&&$('updateStatus').textContent.includes('последняя версия'));
     }else throw Error('round');
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
     await sleep(900);

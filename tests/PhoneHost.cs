@@ -32,6 +32,10 @@ class PhoneHost : Form {
         let result=true;
         if(m.op==='boot')result={data:JSON.parse(sessionStorage.getItem('snapshot')||'{}'),hasKey:false};
         if(m.op==='visit')result={state:'login'};
+        if(m.op==='ready'||m.op==='autoUpdate'||m.op==='checkUpdate'){
+          if(m.op==='autoUpdate')sessionStorage.updates=String(m.value);
+          fromHost({type:'update',current:'3.2.0',enabled:sessionStorage.updates!=='false',phase:m.op==='checkUpdate'||sessionStorage.updates!=='false'?'latest':'idle'});
+        }
         if(m.op==='save'){saved=m.snapshot;sessionStorage.setItem('snapshot',JSON.stringify(saved))}
         if(m.op==='read')result={state:'ok',editable:true,mode:'text',body:'Сколько будет два плюс два?',options:[]};
         if(m.ticket)fromHost({type:'reply',ticket:m.ticket,result});
@@ -45,6 +49,12 @@ class PhoneHost : Form {
         await Expect("$('schoolSetup').open&&$('saveShelf').disabled&&$('catalogList').clientWidth>240","phone onboarding");
         await Js("fromHost({type:'androidBack'});document.querySelector('[data-book$=\"-math\"]').click();$('saveShelf').click()");
         await Expect("!$('schoolSetup').open&&saved.shelf.picks[0].code==='math'","phone saves textbook");
+        await Js("$('phoneSettings').click();$('autoUpdate').click()");
+        await Expect("!$('autoUpdate').checked&&sessionStorage.updates==='false'&&$('updateHint').textContent.includes('вручную')","phone toggle off");
+        await Js("$('checkUpdate').click()");
+        await Expect("!$('autoUpdate').checked&&$('updateStatus').textContent.includes('последняя версия')","phone manual update check");
+        await Js("$('autoUpdate').click();$('settingsModal').close()");
+        await Expect("sessionStorage.updates==='true'","phone toggle on");
         await Js("view('booksPage');$('editShelf').click();fromHost({type:'androidBack'});view('agenda')");
         await Expect("!$('schoolSetup').open&&work.shelf.picks.length===1","back cancels edit");
         await Expect("window.cdzBridge&&$('phoneSettings').getBoundingClientRect().width>0&&!$('phoneHead').hidden","phone navigation");

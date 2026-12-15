@@ -52,6 +52,7 @@ adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb shell dumpsys webviewupdate | sed -n '1,6p'
 adb install -t "$apk"
+javac -d "$RUNNER_TEMP" tests/AndroidFrame.java
 for round in 1 2; do
   adb shell am start -W -n dev.malysh.cdz.mock/dev.malysh.cdz.MainActivity --ei runChecks "$round"
   passed=no
@@ -64,8 +65,18 @@ for round in 1 2; do
   echo "$result"
   test "$passed" = yes
   grep -Fq 'Diary assets ready' <<< "$result"
-  sleep 1
-  adb exec-out screencap -p > "artifacts/android/device-$round.png"
+  frame="artifacts/android/device-$round.png"
+  drawn=no
+  for attempt in {1..10}; do
+    sleep 1
+    timeout 10 adb exec-out screencap -p > "$frame"
+    if java -Djava.awt.headless=true -cp "$RUNNER_TEMP" AndroidFrame "$frame" "$round"; then
+      drawn=yes
+      break
+    fi
+    echo "Waiting for the WebView and system bars to agree, round $round, frame $attempt"
+  done
+  test "$drawn" = yes
   adb shell am force-stop dev.malysh.cdz.mock
 done
 finished=yes

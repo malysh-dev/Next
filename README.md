@@ -5,7 +5,7 @@
 <h1 align="center">ЦДЗ</h1>
 <p align="center">Домашние задания из МЭШ на Windows и Android</p>
 <p align="center">
-  <a href="https://github.com/malysh-dev/CDZ/releases/latest"><strong>Скачать для Windows</strong></a>
+  <a href="https://github.com/malysh-dev/CDZ/releases/latest/download/CDZ-Setup.exe"><strong>Скачать для Windows · EXE</strong></a>
   &nbsp; · &nbsp;
   <a href="https://github.com/malysh-dev/CDZ/releases/latest/download/CDZ-Android.apk"><strong>Скачать для Android · APK</strong></a>
   &nbsp; · &nbsp;

@@ -26,6 +26,11 @@ public final class AppUpdates extends JobService {
         if(singleton==null)singleton=new Manager(c.getApplicationContext());
         return singleton;
     }
+    static void replaced(Context c){
+        Manager updates=get(c);
+        updates.schedule();
+        if(updates.mock)android.util.Log.i("CDZMock","Update package replaced "+updates.code);
+    }
     @Override public boolean onStartJob(JobParameters p){
         if(getPackageName().endsWith(".mock"))return false;
         android.net.Network network=Build.VERSION.SDK_INT>=28?p.getNetwork():null;

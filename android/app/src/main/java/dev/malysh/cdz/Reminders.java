@@ -73,6 +73,7 @@ public final class Reminders extends BroadcastReceiver {
         notify(c,4,"Время вышло. Сделайте перерыв.",false);
     }
     @Override public void onReceive(Context ctx,Intent i){
+        if(Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction()))AppUpdates.replaced(ctx);
         if(TIMER.equals(i.getAction())){finishFocus(ctx);return;}
         if(WAKE.equals(i.getAction())){
             JSONObject s=Vault.summary(ctx),a=s.optJSONObject("alerts");

@@ -115,12 +115,19 @@ adb shell appops set "$mock" REQUEST_INSTALL_PACKAGES allow
 start_update ready
 test "$(mock_version)" = "$old"
 adb shell input keyevent KEYCODE_HOME
+# The package database changes before Android has finished replacing the old
+# process. Wait for the new APK's own broadcast before starting its activity.
 for i in {1..45}; do
-  if [[ "$(mock_version)" = "$next" ]]; then break; fi
+  result=$(adb logcat -d -s CDZMock:I)
+  if grep -Eq 'Update install failed|Update scheduler failed' <<< "$result"; then echo "$result";exit 1;fi
+  if grep -Fq "Update package replaced $next" <<< "$result"; then break; fi
   sleep 1
 done
+echo "$result"
+grep -Fq "Update package replaced $next" <<< "$result"
 test "$(mock_version)" = "$next"
 echo "Verified signed Android self-update $old to $next"
+adb logcat -c
 adb shell am start -W -n "$mock/dev.malysh.cdz.MainActivity" --ei runChecks 4
 for i in {1..45}; do
   result=$(adb logcat -d -s CDZMock:I)
@@ -130,5 +137,6 @@ for i in {1..45}; do
 done
 echo "$result"
 grep -Fq 'Device checks passed 4 ' <<< "$result"
+grep -Fq 'Update scheduler enabled=true' <<< "$result"
 echo 'Verified records, textbook and theme after Android update'
 finished=yes

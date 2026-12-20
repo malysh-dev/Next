@@ -66,6 +66,11 @@ async function main(){
   for(const name of ['Выписать слова','Решить пример','Составьте план','Выполнить упр. 77','Стр 50, № 91, 92','34','Задание в тетради № 33','Заполнить таблицу','Выполнить задание в тетради № 22','Выучить правило. Письменно составить схему.'])
     check(lib.written('Алгебра',name),'written '+name);
   check(lib.book('Практикум по математике')==='math'&&lib.book('История')==='','textbook selection');
+  check(lib.written('География','Сделать дневник погоды'),'weather diary is written work');
+  check(lib.written('География','Начните вести «дневник наблюдений за погодой».'),'weather observations are written work');
+  check(lib.caption('Посмотреть видео. Сделать дневник погоды.')==='Сделать дневник погоды.','written summary skips the weather video');
+  check(!lib.written('География','Посмотреть видео «Как сделать дневник погоды».'),'skip weather diary video');
+  check(!lib.written('География','Не нужно делать дневник погоды.'),'skip cancelled weather diary');
   check(lib.parse('Стр. 42, номера 91 и 92','math').numbers.join(',')==='91,92','number pair');
   check(lib.parse('Упр. 5-7, 9','ru').numbers.join(',')==='5,6,7,9','ranges');
   check(lib.parse('§ 12 вопросы 1,3 устно. Вопрос 2 письменно','earth').numbers.join(',')==='2','only written question');

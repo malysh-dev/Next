@@ -243,6 +243,12 @@ static class Checks {
     }
     var card=new Card{subject="Алгебра",date="27 декабря",url=Data.Home+"/456_normal?active_tab=homework&sidebar=homeworks_456",task="Решить пример 4 + 8"};
     var now=new DateTime(2030,12,26);
+    var geography=new Card{subject="География",date="27 декабря",url=card.url,task="Посмотреть видео. Сделать дневник погоды."};
+    var weather=Notes.FromCard(geography,now);
+    Assert(weather!=null&&weather.due=="2030-12-27"&&weather.summary=="Сделать дневник погоды.","weather diary appears under written geography");
+    Assert(Notes.Written("География","Начните вести «дневник наблюдений за погодой»."),"weather observations count as written work");
+    Assert(!Notes.Written("География","Посмотреть видео «Как сделать дневник погоды»."),"weather diary video is not written work");
+    Assert(!Notes.Written("География","Не нужно делать дневник погоды."),"skip cancelled weather diary");
     var final=Notes.FromCard(card,now);
     final.state="ready";final.answer="4 + 8 = 12";
     var seeds=new Agenda{notes=new List<Note>{final}};

@@ -30,7 +30,7 @@ const canCheckTwice=()=>state.ai?.mode==='both'&&!state.ai?.usingZai&&state.ai?.
 const modelTitle=id=>({'google/gemma-4-26b-a4b-it:free':'GrexLabs · Gemma 26B','google/gemma-4-31b-it:free':'GrexLabs','mimo-v2.6-flash-free':'MiMo V2.6 Flash','hy4-flash-free':'Hy4 Flash','glm-4.7-flash':'Z.ai · GLM-4.7-Flash','glm-4.6v-flash':'Z.ai · GLM-4.6V-Flash','saved-choice':'Из истории','chat-review':'ChatGPT'}[id]||'Модель');
 const errors={guestDenied:'Сервис отклонил бесплатный запрос.',busy:'Сервис перегружен (503).',auth:'Проверьте ключ и доступ к модели в настройках ИИ.',limit:'Лимит бесплатных запросов исчерпан.',price:'Бесплатность модели не подтверждена. Запрос остановлен.',unavailable:'Сервис временно недоступен.',timeout:'Модель не успела ответить.',cancelled:'Остановлено.',missing:'Не найден OpenCode.',unclear:'Не хватает данных для ответа.',invalid:'Ответ или файл не удалось прочитать.'};
 const sameGroup=id=>id?state.drafts.filter(x=>x.group===id).sort((a,b)=>a.number-b.number):[];
-const completeCount=rows=>'Готово '+rows.filter(r=>r.displayAnswer).length+' из '+rows.length;
+const completeCount=rows=>'Ответы Next · '+rows.filter(r=>r.displayAnswer).length+' из '+rows.length;
 const reviewStatus=r=>r.agreed?'Ответы совпали':r.pending?'В очереди':r.displayAnswer?'Ответ для проверки':r.answers.length===2&&!r.answers.some(a=>a.error)?'Модели не согласны':'Нужна проверка';
 function reviewList(id){
   const rows=sameGroup(id),box=$('reviewModal'),body=$('reviewAnswers');

@@ -6,6 +6,7 @@ using System.Linq;
 using System.Collections.Generic;
 
 namespace Cdz {
+  public class ExamLayout {public int width;}
   public class Pager {public int total,current;}
   public partial class Desk {
     List<Question> collected=new List<Question>();
@@ -256,7 +257,16 @@ namespace Cdz {
       working=true;sourceStamp="";waitText="Сверяем вопросы с тестом";Send();
       job=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
       var token=job.Token;
+      var view=Browser;
+      double zoom=view.ZoomFactor;
       try{
+        // В узком окне МЭШ иногда полностью убирает счётчик из страницы.
+        var layout=Data.FileText("question").Replace("/*FILL*/null","{phase:'layout'}");
+        var size=Data.Read<ExamLayout>(await view.CoreWebView2.ExecuteScriptAsync(layout));
+        if(size!=null&&size.width>0&&size.width<900&&zoom>0.4){
+          view.ZoomFactor=Math.Max(0.4,zoom*size.width/960.0);
+          await Task.Delay(180,token);
+        }
         var first=await PagerRead();
         if(first.current<1||first.total<2||first.total>25||rows.Any(d=>d.question.number>first.total))throw new InvalidDataException();
         foreach(var draft in rows){
@@ -278,6 +288,7 @@ namespace Cdz {
       }catch(OperationCanceledException){interrupted=true;}
        catch{interrupted=true;}
       finally{
+        if(!closed&&!view.IsDisposed&&view.ZoomFactor!=zoom)view.ZoomFactor=zoom;
         working=false;waitText="";sourceStamp="";job.Dispose();job=null;
         if(!closed){
           Send();

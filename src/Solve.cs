@@ -148,7 +148,7 @@ namespace Cdz {
       return phase=="check"?"unconfirmed":"missing";
     }
     static string SaveIssue(string status){
-      if(status=="missing")return "Кнопка «Ответить» или счётчик МЭШ недоступны.";
+      if(status=="missing")return "Кнопка «Ответить» недоступна.";
       if(status=="unconfirmed"||status=="failed")return "МЭШ не подтвердила сохранение. Проверьте текущий ответ.";
       if(status=="different")return "Уже выбран другой ответ. Он оставлен без изменений.";
       return "Вопрос изменился. Проверьте его в МЭШ.";

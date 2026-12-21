@@ -60,7 +60,7 @@ namespace Cdz {
         <script>
         const saved={};let last=0,waiting=false,early=false,clicks=0;
         function resetTest(){
-          delete saved[1];delete saved[2];counter.textContent='0 / 4 отвечено';pick(1);
+          delete saved[1];delete saved[2];counter.hidden=false;counter.textContent='0 / 4 отвечено';pick(1);
         }
         function answer(btn){
           if(waiting)early=true;
@@ -69,7 +69,11 @@ namespace Cdz {
           const val=input.type==='radio'?document.querySelector('section input:checked')?.nextSibling.textContent:input.value;
           setTimeout(()=>{
             if(n!==last)early=true;
-            saved[n]=val;counter.textContent=Object.keys(saved).length+' / 4 отвечено';waiting=false;
+            saved[n]=val;
+            document.querySelector('#warning')?.remove();
+            if(counter.hidden&&counter.textContent==='')btn.textContent='Изменить ответ';
+            else counter.textContent=Object.keys(saved).length+' / 4 отвечено';
+            waiting=false;
           },240);
         }
         function pick(n){
@@ -295,8 +299,9 @@ namespace Cdz {
       await WaitJs("!state.focusReview&&!$('tabs').hidden","return to same test");
       draft.answers[1].answer="1";await Fill(draft.key);
       Expect(await test.CoreWebView2.ExecuteScriptAsync("!document.querySelector('input:checked')")=="true","no fill on disagreement");
+      await test.CoreWebView2.ExecuteScriptAsync("counter.hidden=true");
       draft.answers[1].answer="2";await Fill(draft.key);
-      Expect(await test.CoreWebView2.ExecuteScriptAsync("saved[1]==='4'&&clicks===1&&!early&&document.title!=='123'")=="true","save exactly one answer without finishing");
+      Expect(await test.CoreWebView2.ExecuteScriptAsync("saved[1]==='4'&&clicks===1&&!early&&document.title!=='123'")=="true","save exactly once with hidden counter without finishing");
       await ReadQuestion();Expect(sourceStamp=="","never overwrite answer");
       await test.CoreWebView2.ExecuteScriptAsync("resetTest()");
       await Collect();
@@ -342,9 +347,11 @@ namespace Cdz {
       await FillBatch(selectedGroup,new[]{1,3});
       Expect(await test.CoreWebView2.ExecuteScriptAsync("!document.querySelector('input:checked')")=="true","unknown number stops batch");
       await test.CoreWebView2.ExecuteScriptAsync("document.querySelectorAll('section input')[1].checked=true;document.querySelector('section').insertAdjacentHTML('afterbegin','<div>Вы не сохранили ответ</div>')");
-      await test.CoreWebView2.ExecuteScriptAsync("const warning=document.querySelector('section div');document.querySelector('section button').before(warning)");
+      await test.CoreWebView2.ExecuteScriptAsync("counter.hidden=true;counter.textContent='';const warning=document.querySelector('section div');warning.id='warning';document.querySelector('section button').before(warning)");
+      double originalZoom=test.ZoomFactor;
       await FillBatch(selectedGroup,new[]{1,2});
-      Expect(await test.CoreWebView2.ExecuteScriptAsync("saved[1]==='4'&&saved[2]==='4'&&!early&&last===1&&document.title!=='123'")=="true","save each selected answer before navigating, never finish the test");
+      Expect(Math.Abs(test.ZoomFactor-originalZoom)<0.001,"restore test zoom after compact layout");
+      Expect(await test.CoreWebView2.ExecuteScriptAsync("saved[1]==='4'&&saved[2]==='4'&&!early&&last===1&&document.title!=='123'")=="true","save without a counter before navigating, never finish the test");
       await test.CoreWebView2.ExecuteScriptAsync("resetTest()");
       await Collect();await Js("$('batchModal').close()");
       int guestCount=0;

@@ -6,6 +6,7 @@
   if(!host)return;
   const listeners=[],callbacks=new Map(),home='https://school.mos.ru/diary/homeworks/homeworks';
   let seq=0,loaded=false,awake=true,scanAt=0,day='',lastHour=-1,active='',session=0,lastRetry='';
+  let guestPlan=null;
   let preview=null,exam='',stampNow='',readAt=0;
   let cfg={hourly:true,prepare:false,mode:'both',provider:'disabled',fontSize:19,theme:'glass',lastCheck:'',lastGood:'',
     memos:{},days:[],notes:[],items:[],drafts:[],cooldown:0,zaiCooldown:0,backup:false,ocAttempts:0,zaiAttempts:0,attemptDay:'',alerts:{newAlerts:true,solutionAlerts:true,reminder:false,quiet:true,remindAt:'16:00',quietFrom:'22:00',quietTo:'08:00'}};
@@ -14,11 +15,14 @@
   const ai={hasKey:false,hasZaiKey:false,status:'',error:false};
   const mimo='mimo-v2.6-flash-free',hy='hy4-flash-free';
   const selected=()=>cfg.mode==='mimo'?[mimo]:cfg.mode==='hy'?[hy]:[mimo,hy];
+  const grexSmall='google/gemma-4-26b-a4b-it:free',guest=id=>id===grex||id===grexSmall;
+  const grex='google/gemma-4-31b-it:free';
   const ztext='glm-4.7-flash',zvision='glm-4.6v-flash';
   const isZai=id=>id===ztext||id===zvision;
   const zmodel=image=>image?zvision:ztext;
   const enabled=()=>cfg.provider==='key'&&ai.hasKey||cfg.provider==='zai'&&ai.hasZaiKey;
-  const backup=()=>cfg.provider==='key'&&ai.hasKey&&cfg.backup&&ai.hasZaiKey;
+  const backup=()=>reserveConfigured()&&!cfg.zaiRejected;
+  const reserveConfigured=()=>cfg.provider==='key'&&ai.hasKey&&cfg.backup&&ai.hasZaiKey;
   const viaZai=()=>cfg.provider==='zai'||!!(backup()&&cfg.cooldown>Date.now());
   const canCompare=()=>enabled()&&cfg.provider==='key'&&!viaZai()&&cfg.mode==='both';
   const retryable=code=>['limit','unavailable','timeout'].includes(code);
@@ -89,6 +93,12 @@
     const a=d.answers.find(x=>x.model===mimo),b=d.answers.find(x=>x.model===hy);
     return !a?.error&&!b?.error&&a?.answer&&a.answer===b?.answer?a.answer:'';
   }
+  function batchAnswer(d){
+    if(!d||d.pending||d.question.image||d.question.mode==='written')return '';
+    const a=d.answers[0];
+    if(d.answers.length===1&&[mimo,hy,ztext,zvision,grex,grexSmall,'saved-choice','chat-review'].includes(a.model)&&!a.error)return normalize(d.question,a.answer);
+    return normalize(d.question,agreement(d));
+  }
   const samePage=q=>!!(exam&&q.stamp&&q.stamp===match(q));
   function present(d){
     const {question:q,...meta}=d;
@@ -103,9 +113,9 @@
     const notes=cfg.notes.map(({url,picture,diagram,...n})=>({...n,search:lib.query(n,cfg.shelf),changedBook:!!(n.bookOrigin&&n.bookOrigin!==n.book),hasPhoto:!!picture,hasDiagram:!!diagram,hasDiary:lib.questionURL.test(url||'')}));
     emit('work',{notes,days:cfg.days,books:lib.books,shelf:cfg.shelf,theme:cfg.theme,fontSize:cfg.fontSize,prepare:cfg.prepare,today:day,moscowHour:lastHour,activeNote:active});
     emit('state',{...info,hourly:cfg.hourly,alerts:cfg.alerts,ai:{...ai,provider:cfg.provider,mode:cfg.mode,backup:cfg.backup,
-      usingZai:viaZai(),ocRetry:pauseLabel(cfg.cooldown),zaiRetry:pauseLabel(cfg.zaiCooldown),
+      zaiRejected:!!cfg.zaiRejected,usingZai:viaZai(),ocRetry:pauseLabel(cfg.cooldown),zaiRetry:pauseLabel(cfg.zaiCooldown),
       ocAttempts:day===cfg.attemptDay?cfg.ocAttempts:0,zaiAttempts:day===cfg.attemptDay?cfg.zaiAttempts:0},lastGood:cfg.lastGood,lastCheck:cfg.lastCheck,
-      items:cfg.items,drafts:cfg.drafts.map(present),retry:retry()});
+      items:cfg.items,drafts:cfg.drafts.map(present),guestGroup:guestPlan?.id||'',guestRetry:pauseLabel(guestPlan?.at||0),retry:retry()});
     if(persist)save();
   }
   function due(label){
@@ -238,10 +248,12 @@
       boundary(s);
       const zai=isZai(id);
       if(!rows.length||!rows.every(valid)||rows.length>25||rows.length>1&&rows.some(r=>r.image))return errors('invalid');
-      if(zai?(!ai.hasZaiKey||id!==zmodel(rows[0].image)||!(viaZai()||backup()||checkOnly)):
+      if(guest(id)){
+        if(rows.some(q=>q.image||q.mode==='written'))return errors('invalid');
+      }else if(zai?(!ai.hasZaiKey||id!==zmodel(rows[0].image)||!(viaZai()||backup()||checkOnly)):
           (!enabled()||cfg.provider!=='key'||!selected().includes(id)))return errors('invalid');
-      if((zai?cfg.zaiCooldown:cfg.cooldown)>Date.now())return errors('limit');
-      countAttempt(id);
+      if(!guest(id)&&(zai?cfg.zaiCooldown:cfg.cooldown)>Date.now())return errors('limit');
+      if(!guest(id))countAttempt(id);
       const raw=await call('ask',{model:id,text:prompt(rows,quotes),group:rows.length>1,image:rows[0].image||''});
       boundary(s);
       const values=JSON.parse(raw.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi,''));
@@ -258,7 +270,7 @@
   function delay(code,id){
     if(!retryable(code))return;
     const k=isZai(id)?'zaiCooldown':'cooldown';
-    cfg[k]=Math.max(cfg[k],Date.now()+60000*(code!=='limit'?60:isZai(id)?15:360));
+    cfg[k]=Math.max(cfg[k],Date.now()+60000*(code==='limit'?15:5));
   }
   async function checkAI(reserve=false){
     if(busy()||cfg.provider==='disabled'||(reserve?!ai.hasZaiKey:!requireAI()))return;
@@ -272,6 +284,8 @@
         if(retryable(error)){delay(error,id);break}
         if(error==='auth')break;
       }
+      if(zai&&error==='auth')cfg.zaiRejected=true;
+      if(zai&&count){cfg.zaiRejected=false;if(viaZai()||backup())recoverAccess()}
       ai.error=count!==models.length;
       ai.status=!ai.error?(zai?'Z.ai ответил верно':count===2?'Обе модели ответили верно':'Модель ответила верно'):
         error==='auth'?'Проверьте ключ и доступ '+service:error==='price'?'Бесплатный доступ не подтверждён':
@@ -326,7 +340,14 @@
       finish();
     }
   }
-  const pendingGroup=d=>d.group?cfg.drafts.filter(row=>row===d||row.pending&&row.group===d.group):[d];
+  const denied=d=>d.answers.length&&d.answers.every(a=>a.error==='auth'&&isZai(a.model));
+  function recoverAccess(){
+    for(const d of cfg.drafts){
+      if(denied(d)&&(reserveConfigured()||cfg.provider==='zai'&&!cfg.zaiRejected)
+        ||cfg.provider==='key'&&d.answers.length&&d.answers.every(a=>a.error==='auth'&&!isZai(a.model)))d.pending=true;
+    }
+  }
+  const pendingGroup=(d,manual=false)=>d.group?cfg.drafts.filter(row=>row===d||row.group===d.group&&(row.pending||manual&&row.answers.length&&row.answers.every(a=>a.error))):[d];
   async function pump(){
     if(!awake||!loaded||busy()||!cfg.shelf.configured||!enabled()||retry()||fixture)return;
     const queued=cfg.drafts.find(d=>d.pending);
@@ -353,7 +374,7 @@
           if(isZai(model))needed[i].answers=needed[i].answers.filter(x=>!x.error);
           needed[i].answers.push(a);
         });
-        if(results.some(a=>a.error==='auth'))break;
+        if(results.some(a=>a.error==='auth')){if(isZai(model))cfg.zaiRejected=true;break}
         const transient=results.find(a=>retryable(a.error));
         if(transient){
           delay(transient.error,model);models.length=0;
@@ -361,18 +382,32 @@
         }
       }
       for(const d of rows){
-        if(backup()&&d.answers.some(a=>!a.error))d.answers=d.answers.filter(a=>!retryable(a.error));
-        d.pending=d.answers.some(x=>retryable(x.error));
+        if(d.answers.some(a=>!a.error))d.answers=d.answers.filter(a=>!a.error);
+        d.pending=d.answers.some(x=>retryable(x.error))||!!(reserveConfigured()&&denied(d));
       }
       if(cfg.alerts.solutionAlerts&&rows.every(d=>!d.pending&&d.answers.every(a=>!a.error)))notify(3,'Разбор ЦДЗ готов. Проверьте ответы.');
-    }catch(e){rows.forEach(d=>d.pending=false)}
+    }catch(e){rows.forEach(d=>d.pending=false);return false}
     finally{finish()}
   }
   function draft(row){if(row)emit('question',{question:row.question,draft:row.key})}
-  async function solve(qs){
-    if(!qs.length||busy()||!requireAI())return;
+  function reordered(q){
+    if(q.mode!=='one'||q.image||new Set(q.options).size!==q.options.length)return [];
+    for(const d of cfg.drafts){
+      const old=d.question;
+      if(old.mode!==q.mode||old.body!==q.body||old.image||old.options.length!==q.options.length||
+         new Set(old.options).size!==q.options.length||!old.options.every(x=>q.options.includes(x))||
+         old.options.every((x,i)=>x===q.options[i])||d.pending||!d.answers.length||d.answers.some(a=>a.error))continue;
+      const n=normalize(old,d.answers[0].answer);
+      if(n&&d.answers.every(a=>normalize(old,a.answer)===n))
+        return [{model:'saved-choice',answer:String(1+q.options.indexOf(old.options[Number(n)-1])),why:'Варианты поменялись местами. Проверьте сохранённый ответ по тексту.'}];
+    }
+    return [];
+  }
+  async function solve(qs,action=null){
+    const anonymous=!!action?.anonymous,page=exam;
+    if(!qs.length||busy()||(!anonymous&&!requireAI()))return;
     if(!qs.every(valid)||qs.length>25||qs.some(q=>q.mode==='written')){say('Проверьте условие, уберите личные данные и ссылки.');return}
-    const group=qs.length>1?await key('group'+Date.now()):'';
+    const group=action||qs.length>1?await key('group'+Date.now()):'';
     const rows=[];
     for(const q of qs){
       if(!samePage(q)||q.image||!group&&q.stamp!==stampNow)q.stamp='';
@@ -384,7 +419,8 @@
         const pending=old.pending||!old.answers.length||old.answers.some(a=>a.error||!normalize(q,a.answer));
         rows.push({...old,question:q,group,pending});continue;
       }
-      rows.push({key:id,group,label:lib.clean(q.body).slice(0,92)||'Снимок',created:dateText(),question:q,answers:[],pending:true});
+      const answers=reordered(q);
+      rows.push({key:id,group,label:lib.clean(q.body).slice(0,92)||'Снимок',created:dateText(),question:q,answers,pending:!answers.length});
     }
     if(!rows.length)return;
     const prior=cfg.drafts.filter(d=>!rows.some(x=>x.key===d.key));
@@ -394,8 +430,54 @@
     cfg.drafts=[...rows,...prior];info.lastDraft=rows[0].key;
     draft(rows[0]);render(true);
     const jobs=rows.filter(d=>d.pending);
-    if(!jobs.length){say('Открыли сохранённые ответы. Новых запросов к ИИ не было.');return}
-    await run(jobs,true);
+    if(jobs.length&&enabled()&&!retry()&&await run(jobs,true)===false)return;
+    if(!action||!page||page!==exam)return;
+    if(anonymous&&!await tryGuest(jobs,page))return;
+    if(anonymous)scheduleGuest(rows,page,action.value,0);
+    const numbers=rows.filter(batchAnswer).map(d=>d.question.number);
+    if(action.value&&page===exam&&numbers.length)await batch('fillBatch',{id:group,numbers});
+    else if(!numbers.length)say(rows.some(d=>d.pending)?'Вопросы остались в очереди.':'Нет готовых ответов. Проверьте разбор.');
+  }
+  function scheduleGuest(rows,page,value,pass){
+    guestPlan=null;
+    if(pass<2&&cfg.hourly&&page===exam&&rows.some(r=>r.answers.some(a=>guest(a.model)&&['unavailable','timeout'].includes(a.error)))){
+      guestPlan={action:'retryGuest',id:rows[0].group,page,value,pass:pass+1,at:Date.now()+(pass?240000:90000)};
+    }
+    render();
+  }
+  async function tryGuest(jobs,page){
+    const missing=jobs.filter(d=>d.answers.every(a=>a.error));
+    if(missing.length){
+      const s=begin('GrexLabs решает оставшиеся вопросы…');
+      try{
+        let splitRetry=false;
+        attempts: for(let pass=0;pass<2;pass++){
+          const todo=missing.filter(d=>d.answers.every(a=>a.error));
+          if(!todo.length)break;
+          if(pass){info.waitText='Повторяем пропущенные вопросы · '+todo.length;render(true);await wait(1500);boundary(s)}
+          if(page!==exam)return false;
+          const size=pass&&splitRetry?4:todo.length;
+          for(let offset=0;offset<todo.length;offset+=size){
+            if(page!==exam)return false;
+            const chunk=todo.slice(offset,offset+size);
+            const results=await ask(pass?grexSmall:grex,chunk.map(d=>d.question),s);boundary(s);
+            chunk.forEach((d,i)=>{
+              if(!results[i].error){d.answers=[results[i]];d.pending=false}
+              else {
+                d.answers=d.answers.filter(a=>!guest(a.model));
+                d.answers.push({...results[i],error:results[i].error==='auth'?'guestDenied':results[i].error});
+                d.pending=!!(enabled()&&retry());
+              }
+            });
+            if(results.some(a=>['auth','price','limit','timeout'].includes(a.error)))break attempts;
+            if(results.some(a=>a.error==='unavailable'))break;
+            splitRetry=true;
+          }
+        }
+      }catch{missing.forEach(d=>d.pending=false);return false}
+      finally{finish()}
+    }
+    return true;
   }
   async function oneQuestion(){
     if(!exam||busy()){say('Откройте вопрос теста в МЭШ.');return}
@@ -407,12 +489,26 @@
     q.stamp=stampNow=q.editable?match(q):'';q.image='';
     emit('question',{question:q});render();
   }
-  async function fill(row){
-    const q=row?.question,answer=agreement(row);
-    if(!canCompare()||!answer||!samePage(q)||q.stamp!==stampNow)dataError('changed');
+  async function fill(row,confirmed=false){
+    const q=row?.question,answer=confirmed?batchAnswer(row):agreement(row);
+    if(!confirmed&&!canCompare()||!answer||!samePage(q)||q.stamp!==stampNow)dataError('changed');
     const page=exam;stampNow='';render();
-    const result=await call('read',{page,set:{mode:q.mode,body:q.body,options:q.options,answer}});
-    if(result.state!=='filled')dataError('changed');
+    const s=session;
+    let phase='select',before=0,total=0,start=Date.now();
+    while(Date.now()-start<(phase==='check'?9000:3000)){
+      boundary(s);
+      if(exam!==page)dataError('changed');
+      const result=await call('read',{page,set:{mode:q.mode,body:q.body,options:q.options,answer,phase,before,total}});
+      boundary(s);
+      if(phase==='select'&&result.state==='filled')phase='confirm';
+      else if(phase==='select'&&result.state==='different'&&confirmed)return false;
+      else if(phase==='confirm'&&result.state==='clicked'){
+        phase='check';before=result.before;total=result.total;start=Date.now();
+      }else if(phase==='check'&&result.state==='saved')return true;
+      else if(result.state!=='waiting')dataError('changed');
+      await wait(Date.now()-start<600?55:160);
+    }
+    dataError('unconfirmed');
   }
   async function go(page,n,total,s){
     if(exam!==page)dataError('changed');
@@ -421,7 +517,7 @@
     if(n===before.current)return;
     await call('numbers',{page,set:{from:before.current,to:n,total}});
     for(let i=0;i<20;i++){
-      await wait(200);boundary(s);
+      await wait(i<5?55:170);boundary(s);
       const result=await call('numbers',{page});
       if(result.total===total&&result.current===n)return;
     }
@@ -432,9 +528,10 @@
     const page=exam,pager=await call('numbers',{page});
     if(!pager.current||pager.total<2||pager.total>25){say('МЭШ не показывает доступный список номеров.');return}
     const rows=op==='collect'?[]:op==='find'?cfg.drafts.filter(d=>d.key===m.id):cfg.drafts.filter(d=>d.group&&d.group===m.id&&m.numbers.includes(d.question.number));
-    if(op==='fillBatch'&&(!canCompare()||!rows.length||rows.length!==m.numbers.length||rows.some(d=>!samePage(d.question)||!agreement(d))))dataError('changed');
+    if(op==='fillBatch'&&(!rows.length||rows.length!==m.numbers.length||rows.some(d=>!samePage(d.question)||!batchAnswer(d))))dataError('changed');
     if(op==='find'&&(rows.length!==1||!samePage(rows[0].question)))dataError('changed');
     const s=begin('Читаем номера…'),questions=[];
+    let completed=false;
     let done=0;
     try{
       const positions=op==='collect'?Array.from({length:pager.total},(_,i)=>i+1):rows.map(d=>d.question.number);
@@ -442,31 +539,41 @@
       for(const n of positions){
         boundary(s);
         info.waitText='Задание '+n+' из '+pager.total;render();
-        await go(page,n,pager.total,s);await wait(320);boundary(s);
-        const q=await call('read',{page});boundary(s);
+        await go(page,n,pager.total,s);
+        let q,previous='';
+        for(let attempt=0;attempt<12;attempt++){
+          await wait(attempt<4?70:150);boundary(s);
+          q=await call('read',{page});boundary(s);
+          if(q.state==='blocked'||q.state==='image')break;
+          const signature=JSON.stringify(q);
+          if(previous===signature&&q.state==='ok')break;
+          previous=signature;q=null;
+        }
+        if(!q)dataError('changed');
         if(q.state==='blocked')dataError('changed');
         if(q.state!=='ok'||!q.editable||!valid(q)||!new RegExp('ЗАДАНИЕ\\s*№?\\s*'+n+'(?!\\d)','i').test(q.body)){
-          if(op==='collect')continue;
+          if(op==='collect'||op==='fillBatch')continue;
           dataError('changed');
         }
         q.image='';q.number=n;q.stamp=match(q,page);
         if(op==='collect'){questions.push(q);continue}
         const d=rows.find(x=>x.question.number===n);
-        if(d.question.stamp!==q.stamp)dataError('changed');
+        if(d.question.stamp!==q.stamp){if(op==='fillBatch')continue;dataError('changed')}
         stampNow=q.stamp;
         if(op==='find'){post('tab',{value:info.inTest});return}
-        await fill(d);done++;await wait(350);
+        if(await fill(d,true))done++;
       }
       if(op==='collect'){
         if(!questions.length){say('Нет доступных пустых вопросов без рисунков.');return}
         preview={page,questions,total:pager.total};
         emit('preview',preview);
-      }else say('Подставлено ответов — '+done+'. Проверьте их в МЭШ.');
-    }catch(e){say('Остановлено. Подставлено ответов — '+done+'. Проверьте страницу МЭШ.')}
+      }else say('МЭШ приняла '+done+' из '+rows.length+'.');
+      completed=true;
+    }catch(e){say('Остановлено. МЭШ приняла ответов — '+done+'. Проверьте страницу МЭШ.')}
     finally{
       if(op!=='find'){
         stampNow='';
-        if(s===session&&exam===page)try{await go(page,pager.current,pager.total,s)}catch{}
+        if((completed||op==='collect')&&s===session&&exam===page)try{await go(page,pager.current,pager.total,s)}catch{}
       }
       finish();
     }
@@ -482,6 +589,11 @@
       cfg.notes.forEach(n=>lib.bind(n,cfg.shelf));
       if(!enabled())cfg.prepare=false;
       if(!ai.hasZaiKey||cfg.provider!=='key')cfg.backup=false;
+      cfg.cooldown=Math.min(cfg.cooldown,Date.now()+900000);
+      if(reserveConfigured()&&cfg.drafts.some(denied)){
+        if(!cfg.drafts.some(d=>d.pending&&denied(d)))cfg.zaiRejected=true;
+        recoverAccess();
+      }
       for(const row of cfg.notes)if(row.state==='loading')row.state='waiting';
       loaded=info.ready=true;
       if(fixture){info.connected=true;info.stage='ok';info.notice='Демонстрация'}
@@ -590,6 +702,7 @@
           try{await call(zai?'zaiKey':'key',{text:forget?'':text})}catch{say('Не удалось изменить ключ '+name+'. Проверьте сервис и ключ.');return}
           const connectReserve=zai&&!forget&&!!value&&!ai.hasZaiKey&&cfg.provider==='key';
           ai[field]=!forget;
+          if(zai)cfg.zaiRejected=false;
           if(connectReserve)cfg.backup=true;
           if(forget&&cfg.provider===(zai?'zai':'key'))cfg.provider='disabled';
           if(forget&&(zai||cfg.provider==='disabled'))cfg.backup=false;
@@ -597,7 +710,8 @@
         }
         if(!enabled())cfg.prepare=false;
         ai.status='';ai.error=false;
-        if((m.action==='zaiKey'||m.action==='zaiBackup')&&viaZai()&&cfg.hourly){
+        if(enabled()&&['zaiKey','zaiBackup','aiProvider','aiKey'].includes(m.action))recoverAccess();
+        if((m.action==='zaiKey'||m.action==='zaiBackup')&&enabled()&&!retry()&&cfg.hourly){
           render(true);return pump();
         }
         break;
@@ -607,17 +721,32 @@
       case 'prepare':cfg.prepare=!!value&&requireAI();render(true);return pump();
       case 'read':await oneQuestion();return;
       case 'solve':await solve([m.question]);return;
-      case 'retry':if(d&&requireAI())await run(pendingGroup(d));return;
+      case 'retryGuest':{
+        if(busy()||!exam||!m.id)return;
+        guestPlan=null;
+        const page=exam,rows=cfg.drafts.filter(r=>r.group===m.id&&samePage(r.question)&&r.question.number&&!r.question.image&&r.answers.every(a=>a.error));
+        if(!rows.length||!await tryGuest(rows,page)||page!==exam)return;
+        const numbers=rows.filter(batchAnswer).map(r=>r.question.number);
+        if(m.value&&numbers.length)await batch('fillBatch',{id:m.id,numbers});
+        else if(!numbers.length)say('Резерв пока не дал ответов.');
+        return;
+      }
+      case 'retry':if(d&&requireAI())await run(pendingGroup(d,true));return;
       case 'collect':case 'fillBatch':case 'find':await batch(m.action,m);return;
-      case 'fill':await fill(d);say('Ответ подставлен. Проверьте его в МЭШ.');return;
+      case 'fill':
+        if(busy())return;
+        begin('Сохраняем ответ в МЭШ…');
+        try{await fill(d);say('МЭШ приняла ответ.')}finally{finish()}
+        return;
       case 'batch':{
+        guestPlan=null;
         if(!preview||preview.page!==exam)dataError('changed');
         const list=preview.questions.filter(q=>m.numbers.includes(q.number));
         if(!list.length||list.length!==m.numbers.length)dataError('changed');
-        await solve(list);return;
+        await solve(list,m);return;
       }
       case 'draft':draft(d);return;
-      case 'cancel':if(info.working){session++;post('cancel')}return;
+      case 'cancel':guestPlan=null;render();if(info.working){session++;post('cancel')}return;
       case 'remove':if(!busy())cfg.drafts=cfg.drafts.filter(x=>x.key!==m.id);break;
       case 'done':if(n)n.done=!!value;break;
       case 'addNote':{
@@ -650,7 +779,7 @@
   host.addEventListener('message',({data:m})=>{
     if(m.type==='reply'){callbacks.get(m.ticket)?.(m);callbacks.delete(m.ticket);return}
     if(m.type==='site'){
-      if(m.page!==exam){stampNow='';preview=null}
+      if(m.page!==exam){guestPlan=null;stampNow='';preview=null}
       exam=m.page;info.host=m.host;info.inTest=m.inTest;info.openTab=m.exam;info.examPage=!!exam;
       if(loaded)render();return;
     }
@@ -668,6 +797,8 @@
   });
   function periodic(){
     if(!awake||!loaded)return;
+    if(guestPlan&&(!cfg.hourly||guestPlan.page!==exam))guestPlan=null;
+    if(guestPlan&&!busy()&&Date.now()>=guestPlan.at){act(guestPlan);return}
     if(day!==today()||lastHour!==hour()||lastRetry!==pauses())render();
     if(!busy()&&!fixture&&cfg.hourly&&scanAt&&Date.now()>=scanAt)scan();else pump();
   }

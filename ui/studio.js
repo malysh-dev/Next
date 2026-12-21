@@ -371,13 +371,15 @@ const studio=(()=>{
     const tag=cfg.mode==='both'?'MiMo и Hy4':cfg.mode==='mimo'?'MiMo V2.6 Flash':'Hy4 Flash';
     const route=zai||cfg.usingZai?'Z.ai':tag+' через OpenCode'+(cfg.backup?' или при сбое в Z.ai':'');
     const setup=off||key&&!hasKey||zai&&!saved,both=cfg.mode==='both'&&!zai&&!cfg.usingZai;
-    $('modeExplain').textContent=both?'Если обе модели дали одинаковый ответ, его можно подставить в пустое поле.':'Ответ одной модели можно прочитать и скопировать. Подстановка отключена.';
+    $('modeExplain').textContent=both?'Если обе модели дали одинаковый ответ, его можно подставить в пустое поле.':'Ответ одной модели можно подставить при заполнении всего теста.';
     let status=off?'ИИ выключен':setup?'Добавьте ключ '+(zai?'Z.ai':'OpenCode'):m.retry?'Пауза до '+m.retry+' мск':cfg.usingZai&&!zai?'OpenCode на паузе · работает резерв Z.ai':zai?'Выбрано · Z.ai':'Выбрано · '+tag;
     const lastTest=!setup&&!m.retry&&!!cfg.status&&!cfg.status.startsWith('Временный лимит')&&
       (!cfg.usingZai||zai||cfg.status.includes('Z.ai'));
     if(lastTest)status=cfg.status;
+    const rejected=cfg.zaiRejected&&saved&&(zai||cfg.backup);
+    if(rejected)status='Z.ai отклонил ключ'+(m.retry?' · повтор через OpenCode после '+m.retry+' мск':'');
     $('aiState').textContent=status;$('aiShort').textContent=status;
-    $('aiLamp').className=off?'':m.retry||lastTest&&cfg.error||setup?'warnLight':lastTest&&cfg.status.includes('верно')?'connectedLight':'';
+    $('aiLamp').className=off?'':rejected||m.retry||lastTest&&cfg.error||setup?'warnLight':lastTest&&cfg.status.includes('верно')?'connectedLight':'';
     $('checkAI').disabled=!!m.working||!!m.scanning||setup||!!(zai?cfg.zaiRetry:cfg.ocRetry);
     $('checkZai').disabled=!!m.working||!!m.scanning||!saved||!!cfg.zaiRetry;
     $('checkAI').textContent=m.working&&m.waitText?.includes('Подключение')?'Проверяем…':zai?'Проверить Z.ai':'Проверить OpenCode';
@@ -394,7 +396,7 @@ const studio=(()=>{
     const safety='Уберите имена, ссылки и личные данные.';
     $('privacy').textContent=setup?'Для разбора подключите ИИ в настройках. Текст и снимок остаются на устройстве до запроса.':'В '+route+' уйдут текст, варианты и приложенный снимок. '+safety;
     $('batchPrivacy').textContent='Проверьте текст и снимите отметки с лишнего. '+(setup?'Сначала подключите ИИ в настройках.':'В '+route+' уйдут только выбранные условия и варианты ответа.');
-    if($('batchModal').open)$('sendBatch').textContent=setup?'Подключить ИИ':m.retry?'Поставить в очередь':both?'Решить и сверить':'Решить';
+    if($('batchModal').open)batchLabel();
     $('sourcePrivacy').textContent=setup?'Для разбора подключите ИИ. Пока открыто это окно, введённое условие и снимок сохранятся.':'В '+route+' уйдут предмет, условие и добавленные материалы. '+safety;
     updateSource();
     $('phoneSettings').setAttribute('aria-pressed',String($('settingsModal').open));

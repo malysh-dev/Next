@@ -87,7 +87,7 @@
 </aside>
 <main id="canvas">
 <header id="phoneHead"><button id="phoneCalendar" class="plain"><svg aria-hidden="true"><use href="#calendar"/></svg>Календарь</button><div class="gap"></div><button id="phoneScan" class="square" aria-label="Открыть дневник"><svg aria-hidden="true"><use href="#open"/></svg></button><button id="phoneStyle" class="square" aria-label="Оформление"><svg aria-hidden="true"><use href="#palette"/></svg></button></header>
-<header id="mini" hidden><button id="backBtn" class="plain"><svg aria-hidden="true"><use href="#back"/></svg>К заданиям</button><div class="gap"></div><button class="square" id="miniPrefs" title="Настройки" aria-label="Настройки"><svg aria-hidden="true"><use href="#settings"/></svg></button></header>
+<header id="mini" hidden><button id="backBtn" class="plain"><svg aria-hidden="true"><use href="#back"/></svg>К заданиям</button><div class="gap"></div><button class="plain" id="focusReview" hidden>Скрыть МЭШ</button><button class="square" id="miniPrefs" title="Настройки" aria-label="Настройки"><svg aria-hidden="true"><use href="#settings"/></svg></button></header>
 <nav id="tabs" hidden><button id="inDiary">Дневник</button><button id="inTest">Задание</button><span class="gap"></span><small id="host"></small><button class="square" id="closeTest" title="Закрыть вкладку задания"><svg><use href="#x"/></svg></button></nav>
 
 <section id="agenda">
@@ -137,10 +137,13 @@
   <button id="checkLogin" class="primary">Проверить дневник</button>
   <button id="showManual" class="plain">Ввести вопрос вручную</button>
 </div>
-<button id="collect" class="outline" hidden>Собрать вопросы теста</button>
+<button id="collect" class="primary" hidden>Разобрать тест</button>
 <button id="lastReview" class="sheet" hidden><svg aria-hidden="true"><use href="#list"/></svg><span>Последний разбор<small id="lastReviewLabel"></small></span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
 <div id="batchSummary" hidden></div>
 <div id="results" aria-live="polite"></div>
+<div id="jobStatus" hidden role="status"></div>
+<button class="outline" id="cancel" hidden>Остановить</button>
+<details id="editor" open><summary>Условие и варианты</summary>
 <div id="panel" class="sheet">
 <button id="read" class="subtle" hidden>Взять вопрос из МЭШ</button>
 <label class="label" for="body">Условие и варианты</label>
@@ -153,9 +156,9 @@
 <div class="gap"></div><button id="clear" class="plain">Очистить</button></div>
 <small class="tip">Win + Shift + S &nbsp;·&nbsp; выделите только задание и нажмите Ctrl + V</small>
 <button class="primary" id="solve" disabled>Решить и сверить</button>
-<button class="outline" id="cancel" hidden>Остановить</button>
 <p id="privacy">В MiMo и Hy4 через OpenCode уйдут только текст и снимок выше. Уберите имена и личные данные.</p>
 </div>
+</details>
 <div class="modelNote" id="modelNote"></div>
 </section>
 <section id="booksPage" hidden>
@@ -406,7 +409,7 @@
           <small>Для текста — GLM-4.7-Flash, для рисунков — GLM-4.6V-Flash. Нужен Standard API Key без подписки. Перед запросом проверяем цену в тарифе Z.ai.</small>
           <label>Ключ Z.ai<input id="zaiKey" type="password" maxlength="512" placeholder="Вставьте ключ" spellcheck="false" autocomplete="off"></label>
           <div class="tools"><button id="saveZai" class="outline">Сохранить ключ</button><button id="checkZai" class="outline">Проверить Z.ai</button></div>
-          <label class="option" id="reserveRow"><span>Резерв при сбое<small>При сбое или лимите OpenCode нерешённые вопросы и их снимки сразу уйдут в Z.ai, если он доступен. Резерв даёт один ответ без подстановки.</small></span><input id="zaiBackup" type="checkbox" role="switch"></label>
+          <label class="option" id="reserveRow"><span>Резерв при сбое<small>При сбое или лимите OpenCode нерешённые вопросы и их снимки сразу уйдут в Z.ai, если он доступен. Резерв даёт один ответ на вопрос.</small></span><input id="zaiBackup" type="checkbox" role="switch"></label>
         </section>
       </div>
       <button id="forgetZai" class="plain" hidden>Удалить ключ Z.ai</button>
@@ -444,15 +447,17 @@
 <dialog id="batchModal"><div class="top"><h2>Вопросы теста</h2><button data-dismiss class="square" aria-label="Закрыть"><svg><use href="#x"/></svg></button></div>
 <p id="batchCount"></p><div id="questions"></div>
 <p id="batchPrivacy">Проверьте текст и снимите отметки с лишнего. В OpenCode уйдут только выбранные условия и варианты ответа.</p>
+<label class="option"><span>GrexLabs · Gemma без ключа<small>Получит текст и варианты нерешённых вопросов. При сбое повторит запросы, пока тест открыт.</small></span><input id="batchGrex" type="checkbox" checked></label>
+<label class="option"><span>Заполнить тест сразу<small>Next нажмёт «Ответить» для каждого номера, в том числе для ответов из истории и от одной модели. Изменить их может быть нельзя.</small></span><input id="batchFill" type="checkbox" checked></label>
 <button id="sendBatch" class="primary">Решить и сверить</button>
 <button id="copyBatch" class="plain"><svg aria-hidden="true"><use href="#copy"/></svg><span role="status">Скопировать выбранные</span></button></dialog>
 <dialog id="confirm"><h2 id="confirmHeading"></h2><p id="questionText"></p><form method="dialog" class="tools"><button value="cancel" class="outline" autofocus>Отмена</button><button value="ok" id="yes" class="primary"></button></form></dialog>
 <dialog id="fillModal">
   <div class="top"><h2>Подставить ответы</h2><button data-dismiss class="square" aria-label="Закрыть"><svg><use href="#x"/></svg></button></div>
-  <p>Показаны совпавшие ответы двух моделей. Проверьте их и снимите отметки с лишних.</p>
+  <p>Проверьте варианты и снимите лишние отметки. В списке могут быть ответы одной модели и из истории.</p>
   <div id="agreedQuestions"></div>
-  <p>Приложение пройдёт по номерам и заполнит только пустые поля. МЭШ может сразу сохранить выбор. Кнопки проверки и отправки останутся нетронутыми.</p>
-  <button id="fillSelected" class="primary">Подставить выбранные</button>
+  <p>Next нажмёт «Ответить» для каждого выбранного номера. Уже сохранённые и отличающиеся ответы останутся без изменений. Завершаете тест вы.</p>
+  <button id="fillSelected" class="primary">Отправить выбранные ответы</button>
 </dialog>
 <div id="toast" role="status" hidden></div>
 </body></html>

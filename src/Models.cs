@@ -58,6 +58,14 @@ namespace Cdz {
       string a=Same(draft.question,draft.answers[0].answer);
       return a==Same(draft.question,draft.answers[1].answer)?a:"";
     }
+    public static string BatchAnswer(Draft d){
+      if(d==null||d.pending||d.question.image!=""||d.question.mode=="written")return "";
+      var agreed=Consensus(d);
+      if(agreed!=""||d.answers.Count!=1)return agreed;
+      var a=d.answers[0];
+      if(!String.IsNullOrEmpty(a.error)||!(Approved(a.model)||ZaiModel(a.model)||GuestModel(a.model)||a.model=="saved-choice"||a.model=="chat-review"))return "";
+      return Same(d.question,a.answer);
+    }
     public static string Display(Draft draft){
       if(draft==null||draft.pending)return "";
       string answer=Consensus(draft);
@@ -156,7 +164,7 @@ namespace Cdz {
       }
     }
     static string Extract(string raw,string id) {
-      if(!Approved(id)&&!ZaiModel(id))throw new InvalidDataException();
+      if(!Approved(id)&&!ZaiModel(id)&&!GuestModel(id))throw new InvalidDataException();
       var sb=new StringBuilder();
       foreach(string line in raw.Split('\n')){
         if(String.IsNullOrWhiteSpace(line))continue;

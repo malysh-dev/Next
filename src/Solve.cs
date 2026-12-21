@@ -54,17 +54,26 @@ namespace Cdz {
       var d=data.drafts.LastOrDefault(x=>x.pending);
       if(d!=null)await RunGroup(PendingGroup(d),true);
     }
-    List<Draft> PendingGroup(Draft d){
+    static bool ZaiDenied(Draft d){
+      return d.answers.Count>0&&d.answers.All(a=>a.error=="auth"&&Models.ZaiModel(a.model));
+    }
+    void RecoverAccess(){
+      foreach(var d in data.drafts){
+        if(ZaiDenied(d)&&(ReserveConfigured||data.provider=="zai"&&!data.zaiRejected)
+          ||data.provider!="zai"&&d.answers.Count>0&&d.answers.All(a=>a.error=="auth"&&Models.Approved(a.model)))d.pending=true;
+      }
+    }
+    List<Draft> PendingGroup(Draft d,bool manual=false){
       return String.IsNullOrEmpty(d.group)?new List<Draft>{d}:
-        data.drafts.Where(row=>row==d||row.pending&&row.group==d.group).ToList();
+        data.drafts.Where(row=>row==d||row.group==d.group&&(row.pending||manual&&row.answers.Count>0&&row.answers.All(a=>!String.IsNullOrEmpty(a.error)))).ToList();
     }
     async Task RunDraft(Draft d,bool automatic=false){
       await RunGroup(new List<Draft>{d},automatic);
     }
     Func<string,IList<Question>,CancellationToken,List<Answer>> askGroup;
-    async Task RunGroup(List<Draft> jobs,bool automatic=false){
-      if(working||closed||!HasAI||jobs.Count==0)return;
-      if(NextAI>DateTime.UtcNow){Toast("Следующая бесплатная попытка будет доступна позже.");return;}
+    async Task<bool> RunGroup(List<Draft> jobs,bool automatic=false){
+      if(working||closed||!HasAI||jobs.Count==0)return false;
+      if(NextAI>DateTime.UtcNow){Toast("Следующая бесплатная попытка будет доступна позже.");return false;}
       working=true;
       if(!automatic)lastDraft=jobs[0].key;
       job=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
@@ -86,7 +95,7 @@ namespace Cdz {
           var ask=askGroup??RequestAnswers;
           var results=await Task.Run(()=>ask(id,need.Select(d=>d.question).ToList(),token),token);
           token.ThrowIfCancellationRequested();
-          if(closed)return;
+          if(closed)return false;
           for(int i=0;i<need.Count;i++){
             need[i].answers.RemoveAll(a=>a.model==id||zai&&!String.IsNullOrEmpty(a.error));
             need[i].answers.Add(results[i]);
@@ -96,12 +105,13 @@ namespace Cdz {
             PauseService(zai,transient.error);plan.Clear();
             if(CanFallBack(id,transient.error))plan.Enqueue(Models.ZaiFor(jobs[0].question));
           }
+          if(zai&&results.Any(a=>a.error=="auth"))data.zaiRejected=true;
           Save();Send();
           if(results.Any(a=>a.error=="auth"))break;
         }
         foreach(var d in jobs){
-          if(Backup&&d.answers.Any(a=>String.IsNullOrEmpty(a.error)))d.answers.RemoveAll(a=>Retryable(a.error));
-          d.pending=d.answers.Any(a=>Retryable(a.error))&&!token.IsCancellationRequested;
+          if(d.answers.Any(a=>String.IsNullOrEmpty(a.error)))d.answers.RemoveAll(a=>!String.IsNullOrEmpty(a.error));
+          d.pending=(d.answers.Any(a=>Retryable(a.error))||ReserveConfigured&&ZaiDenied(d))&&!token.IsCancellationRequested;
         }
         if(jobs.Any(d=>d.pending)){
           if(automatic)Notify("Часть ответов пока недоступна. Вопросы остались в очереди.",true);
@@ -110,23 +120,52 @@ namespace Cdz {
             Notify(jobs.Any(d=>d.answers.Count==1)?"Разбор готов. Проверьте ответ модели.":"Разбор готов. Ответы совпали в "+jobs.Count(d=>Models.Consensus(d)!="")+" из "+jobs.Count+" вопросов.",true);
           }
         }
-      }catch(OperationCanceledException){foreach(var d in jobs)d.pending=false;}
-       catch(Exception){foreach(var d in jobs)d.pending=false;Toast("Запрос прерван. Проверьте условие.");}
+        return !token.IsCancellationRequested;
+      }catch(OperationCanceledException){foreach(var d in jobs)d.pending=false;return false;}
+       catch(Exception){foreach(var d in jobs)d.pending=false;Toast("Запрос прерван. Проверьте условие.");return false;}
       finally {
         working=false;waitText="";job.Dispose();job=null;
         if(!closed){Save();Send();}
       }
     }
+    async Task<string> SaveExamAnswer(Question q,string answer,CancellationToken cancel){
+      string page=ExamKey(),script=Data.FileText("question");
+      var view=Browser;
+      string phase="select";int before=0,total=0;
+      var timer=System.Diagnostics.Stopwatch.StartNew();
+      while(timer.ElapsedMilliseconds<(phase=="check"?9000:3000)){
+        cancel.ThrowIfCancellationRequested();
+        if(closed||page==""||view!=Browser||ExamKey()!=page||q.stamp!=QuestionStamp(q))return "changed";
+        var args=Data.Pack(new {q.body,q.mode,q.options,answer,phase,before,total});
+        var result=Data.Read<Reading>(await view.CoreWebView2.ExecuteScriptAsync(script.Replace("/*FILL*/null",args)));
+        if(result==null)return "changed";
+        if(phase=="select"&&result.state=="filled")phase="confirm";
+        else if(phase=="confirm"&&result.state=="clicked"){
+          phase="check";before=result.before;total=result.total;timer.Restart();
+        }else if(result.state!="waiting")return result.state;
+        await Task.Delay(timer.ElapsedMilliseconds<600?55:160,cancel);
+      }
+      return phase=="check"?"unconfirmed":"missing";
+    }
+    static string SaveIssue(string status){
+      if(status=="missing")return "Кнопка «Ответить» или счётчик МЭШ недоступны.";
+      if(status=="unconfirmed"||status=="failed")return "МЭШ не подтвердила сохранение. Проверьте текущий ответ.";
+      if(status=="different")return "Уже выбран другой ответ. Он оставлен без изменений.";
+      return "Вопрос изменился. Проверьте его в МЭШ.";
+    }
     async Task Fill(string key){
+      if(working||closed)return;
       if(!CanCompare){Toast("Подстановка доступна при проверке двумя моделями.");return;}
       var draft=data.drafts.Find(d=>d.key==key);
       string answer=Models.Consensus(draft);
       if(!OnExam()||answer.Length==0||String.IsNullOrEmpty(sourceStamp)||draft.question.stamp!=sourceStamp||QuestionStamp(draft.question)!=sourceStamp){Toast("Заново прочитайте этот вопрос. Заполнение отменено.");return;}
-      var q=draft.question;
-      var code=Data.FileText("question").Replace("/*FILL*/null",Data.Pack(new {q.body,q.mode,q.options,answer}));
-      sourceStamp="";Send();
-      var status=Data.Read<Reading>(await Browser.CoreWebView2.ExecuteScriptAsync(code));
-      Toast(status!=null&&status.state=="filled"?"Ответ подставлен. Проверьте его на странице.":"Сверьте ответ вручную. Поля изменились или уже заполнены.");
+      working=true;sourceStamp="";waitText="Сохраняем ответ в МЭШ…";Send();
+      job=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+      try{
+        string status=await SaveExamAnswer(draft.question,answer,job.Token);
+        if(!closed)Toast(status=="saved"?"МЭШ приняла ответ.":SaveIssue(status));
+      }catch(OperationCanceledException){}
+      finally{working=false;waitText="";job.Dispose();job=null;if(!closed)Send();}
     }
   }
 }

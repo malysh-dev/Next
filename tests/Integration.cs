@@ -12,6 +12,27 @@ using Microsoft.Web.WebView2.WinForms;
 
 namespace Cdz {
   public partial class Desk {
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern IntPtr SendMessage(IntPtr window,int message,IntPtr keys,IntPtr position);
+    void CheckDivider(){
+      var bounds=ClientSize;
+      var left=ui.Width;
+      Action<int,int> mouse=(message,x)=>SendMessage(divider.Handle,message,new IntPtr(message==0x202?0:1),new IntPtr((100<<16)|(x&65535)));
+      Expect(divider.Visible&&divider.Left==left&&divider.Right==test.Left&&test.Right==ClientSize.Width,"divider separates native webviews");
+      mouse(0x201,4);mouse(0x200,94);mouse(0x202,4);
+      Expect(Math.Abs(ui.Width-left-90)<=2&&Data.Load().reviewWidth==data.reviewWidth&&data.reviewWidth>0,"drag right persists width on release");
+      int wide=ui.Width;
+      ClientSize=new System.Drawing.Size(790,560);Arrange();
+      Expect(ui.Width<wide&&test.Width>=ClientSize.Width/2&&diary.Bounds==test.Bounds,"compact window keeps both panes usable");
+      ClientSize=bounds;Arrange();
+      Expect(ui.Width==wide,"restore width after growing window");
+      mouse(0x201,4);mouse(0x200,-2000);mouse(0x202,4);
+      Expect(ui.Width<left&&ui.Width>=319&&test.Right==ClientSize.Width,"left limit");
+      mouse(0x201,4);mouse(0x200,3000);mouse(0x202,4);
+      Expect(ui.Width>left&&test.Width>=399,"right limit");
+      mouse(0x203,4);mouse(0x202,4);
+      Expect(ui.Width==left&&Data.Load().reviewWidth==0,"double click resets adaptive width");
+    }
     bool fail, login;
     int passed;
     static string Link(int n){return Data.Home+"/"+n+"_normal?active_tab=homework&sidebar=homeworks_"+n;}
@@ -34,16 +55,29 @@ namespace Cdz {
       if(url==Data.Home+"?view=past")return CardFor("Информатика",1,5,0,"Выполнить задание, записанное в тетради")+CardFor("Русский язык",1,6,-1);
       if(url.Contains("/exam/"))return @"<div>УЧЕНИК Профиль</div>
         <nav><button id='player_onboard_run_task_number_button' onclick='pick(1)'>1</button><button onclick='pick(2)'>2</button><button onclick='pick(3)'>3</button><button onclick='pick(4)'>4</button></nav>
-        <section></section>
+        <section></section><footer id='counter'>0 / 4 отвечено</footer>
+        <button onclick='document.title=123'>Завершить досрочно</button>
         <script>
-        const saved={};let last=0;
+        const saved={};let last=0,waiting=false,early=false,clicks=0;
+        function resetTest(){
+          delete saved[1];delete saved[2];counter.textContent='0 / 4 отвечено';pick(1);
+        }
+        function answer(btn){
+          if(waiting)early=true;
+          clicks++;waiting=true;btn.disabled=true;
+          const n=last,input=document.querySelector('section input');
+          const val=input.type==='radio'?document.querySelector('section input:checked')?.nextSibling.textContent:input.value;
+          setTimeout(()=>{
+            if(n!==last)early=true;
+            saved[n]=val;counter.textContent=Object.keys(saved).length+' / 4 отвечено';waiting=false;
+          },240);
+        }
         function pick(n){
-        const old=document.querySelector('section input');
-        if(old)saved[last]=old.type==='radio'?document.querySelector('section input:checked')?.nextSibling.textContent:old.value;
+        if(waiting)early=true;
         last=n;document.querySelector('section').innerHTML='<h3>ЗАДАНИЕ '+n+'</h3><div>Сколько будет два плюс два?</div>'+
         (n===1?'<label><input type=radio name=a>3</label><label><input type=radio name=a>4</label>':
          n===2?'<input type=text>':n===3?'<canvas width=200 height=100></canvas><input>':'<input type=text value=готово>')+
-        '<button onclick=""document.title=123"">Проверить</button>';
+        '<button onclick=""answer(this)"">Ответить</button><button onclick=""document.title=123"">Проверить</button>';
         if(saved[n]&&n===2)document.querySelector('section input').value=saved[n];
         if(saved[n]&&n===1)document.querySelectorAll('section input')[saved[n]==='3'?0:1].checked=true;
         }pick(1);
@@ -126,7 +160,7 @@ namespace Cdz {
         Console.WriteLine("PASS "+passed);Close();return;
       }
       await SavePreview("agenda");
-      await CheckStudio();
+      if(!Environment.GetCommandLineArgs().Contains("--exam-only"))await CheckStudio();
       var info=await ui.CoreWebView2.ExecuteScriptAsync("({title:document.title,items:document.querySelectorAll('.task').length,status:document.querySelector('#notice')?.innerText,width:document.documentElement.scrollWidth})");
       Console.WriteLine(info);
       Expect(info.Contains("\"items\":6"),"nearest day with both lists");
@@ -178,7 +212,7 @@ namespace Cdz {
         requests++;return new Answer{model=id,error="limit"};
       };
       await ManualNote(new MessageIn{id=manual.id,value=true,text="Составить схему цепи питания"});
-      Expect(requests==1&&manual.queued&&manual.state=="waiting"&&data.cooldown>DateTime.UtcNow.AddHours(5),"stop on first quota response and queue for six hours");
+      Expect(requests==1&&manual.queued&&manual.state=="waiting"&&data.cooldown>DateTime.UtcNow.AddMinutes(13)&&data.cooldown<DateTime.UtcNow.AddMinutes(16),"stop on first quota response and queue for 15 minutes");
       requests=0;
       data.cooldown=DateTime.MinValue;
       bool review=false,anonymous=false;
@@ -251,12 +285,20 @@ namespace Cdz {
         new Answer{model=Models.Hy,answer="2",why="Складываем две двойки."}}};
       data.drafts.Add(draft);lastDraft=draft.key;Send();await SavePreview("review");
       Expect(await ui.CoreWebView2.ExecuteScriptAsync("document.documentElement.scrollWidth<=window.innerWidth")=="true","no horizontal overflow");
+      CheckDivider();
+      await Js("$('focusReview').click()");
+      await WaitJs("state.focusReview&&$('tabs').hidden&&!$('editor').open","focus mode hides test and collapses editor");
+      Expect(!divider.Visible,"no divider in full review");
+      Expect(!test.Visible&&ui.Width==ClientSize.Width,"focused review uses whole window");
+      await SavePreview("focus-review");
+      await Js("$('focusReview').click()");
+      await WaitJs("!state.focusReview&&!$('tabs').hidden","return to same test");
       draft.answers[1].answer="1";await Fill(draft.key);
       Expect(await test.CoreWebView2.ExecuteScriptAsync("!document.querySelector('input:checked')")=="true","no fill on disagreement");
       draft.answers[1].answer="2";await Fill(draft.key);
-      Expect(await test.CoreWebView2.ExecuteScriptAsync("document.querySelectorAll('input')[1].checked && document.title!== '123'")=="true","fill only, no submit");
+      Expect(await test.CoreWebView2.ExecuteScriptAsync("saved[1]==='4'&&clicks===1&&!early&&document.title!=='123'")=="true","save exactly one answer without finishing");
       await ReadQuestion();Expect(sourceStamp=="","never overwrite answer");
-      await test.CoreWebView2.ExecuteScriptAsync("document.querySelectorAll('input')[1].checked=false");
+      await test.CoreWebView2.ExecuteScriptAsync("resetTest()");
       await Collect();
       await Js("$('batchModal').close()");
       data.cooldown=DateTime.UtcNow.AddMinutes(1);data.drafts.Clear();
@@ -280,11 +322,52 @@ namespace Cdz {
       await Js("$('batchSummary').querySelector('.outline').click()");
       Expect(await Js("$('fillModal').open && $('agreedQuestions').children.length===2")=="true","explicit confirmation required for batch fill");
       await SavePreview("fill-list");await Js("$('fillModal').close()");
+      var partial=data.drafts.Select(d=>new Draft{question=d.question,pending=true}).ToList();
+      var counts=new List<int>();
+      askAnonymous=(model,questions,ct)=>{
+        if(model!=(counts.Count==0?Models.Grex:Models.GrexSmall))throw new InvalidOperationException();
+        counts.Add(questions.Count);
+        return questions.Select((v,i)=>new Answer{model=model,answer=v.mode=="one"?"2":"4",error=i>0?"unclear":null}).ToList();
+      };
+      Expect(await TryAnonymous(partial)&&counts.SequenceEqual(new[]{2,1})&&partial.All(d=>Models.BatchAnswer(d)!=""),"retry only missing answer from partial guest response");
+      var dozen=Enumerable.Range(1,12).Select(n=>new Draft{question=new Question{body="Пример "+n},pending=true}).ToList();
+      counts.Clear();
+      askAnonymous=(model,questions,ct)=>{
+        counts.Add(questions.Count);
+        if(model==Models.Grex)throw new System.IO.InvalidDataException();
+        return questions.Select(v=>new Answer{model=model,answer="4",why="OK"}).ToList();
+      };
+      Expect(await TryAnonymous(dozen)&&counts.SequenceEqual(new[]{12,4,4,4})&&dozen.All(d=>Models.BatchAnswer(d)=="4"),"recover twelve questions in small groups");
       var selectedGroup=data.drafts[0].group;
       await FillBatch(selectedGroup,new[]{1,3});
       Expect(await test.CoreWebView2.ExecuteScriptAsync("!document.querySelector('input:checked')")=="true","unknown number stops batch");
+      await test.CoreWebView2.ExecuteScriptAsync("document.querySelectorAll('section input')[1].checked=true;document.querySelector('section').insertAdjacentHTML('afterbegin','<div>Вы не сохранили ответ</div>')");
+      await test.CoreWebView2.ExecuteScriptAsync("const warning=document.querySelector('section div');document.querySelector('section button').before(warning)");
       await FillBatch(selectedGroup,new[]{1,2});
-      Expect(await test.CoreWebView2.ExecuteScriptAsync("saved[1]==='4'&&saved[2]==='4'&&last===1&&document.title!=='123'")=="true","batch fills only requested, returns, never submits");
+      Expect(await test.CoreWebView2.ExecuteScriptAsync("saved[1]==='4'&&saved[2]==='4'&&!early&&last===1&&document.title!=='123'")=="true","save each selected answer before navigating, never finish the test");
+      await test.CoreWebView2.ExecuteScriptAsync("resetTest()");
+      await Collect();await Js("$('batchModal').close()");
+      int guestCount=0;
+      askAnonymous=(model,questions,ct)=>{
+        guestCount+=questions.Count;
+        return questions.Select(v=>new Answer{model=model,answer="4",why="OK"}).ToList();
+      };
+      data.drafts[0].answers.RemoveAt(1);
+      data.drafts[1].answers.Clear();
+      data.cooldown=DateTime.UtcNow.AddMinutes(10);
+      var goodGuest=askAnonymous;
+      askAnonymous=(model,questions,ct)=>{throw new System.Net.WebException();};
+      await SubmitBatch(new[]{1,2},true,true);
+      Expect(guestGroup==data.drafts[0].group&&guestAt>DateTime.UtcNow&&guestPass==1,"provider failure keeps separate retry while exam open");
+      askAnonymous=goodGuest;
+      guestAt=DateTime.UtcNow.AddSeconds(-1);
+      await GuestTick();
+      Expect(guestCount==1&&data.drafts.All(d=>Models.BatchAnswer(d)!=""&&Models.Consensus(d)=="")&&
+        !working,"backup only receives missing row while OpenCode paused");
+      Expect(await test.CoreWebView2.ExecuteScriptAsync("saved[1]==='4'&&saved[2]==='4'&&!early&&last===1&&document.title!=='123'")=="true","one confirmation fills saved and anonymous answers together");
+      await test.CoreWebView2.ExecuteScriptAsync("resetTest();window.beforeFailure=clicks;document.querySelector('section button').onclick=()=>{clicks++;counter.textContent='Не удалось сохранить ответ'}");
+      await FillBatch(data.drafts[0].group,new[]{1,2});
+      Expect(await test.CoreWebView2.ExecuteScriptAsync("clicks===beforeFailure+1&&last===1&&!saved[2]")=="true","failed save stops on current question without a second click");
       await test.CoreWebView2.ExecuteScriptAsync("document.querySelector('section').innerHTML='<p>Доступ ограничен</p>'");
       var denied=Data.Read<Reading>(await test.CoreWebView2.ExecuteScriptAsync(Data.FileText("question")));
       Expect(denied.state=="blocked"&&(await PagerRead()).total==0,"site warning stops extraction");

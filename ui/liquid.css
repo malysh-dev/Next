@@ -103,8 +103,6 @@
 :root[data-mode=light][data-liquid=on] dialog::backdrop{background:#172a501e}
 :root[data-liquid=on] :is(.outline,.primary,.switchBar,.switchBar button){border-radius:22px}
 :root[data-liquid=on] .sheet .task{padding-left:22px}
-:root[data-liquid=on] .split #panel{box-shadow:none;background:none;backdrop-filter:none}
-:root[data-liquid=on] .split #panel:after{display:none}
 :root[data-material=regular][data-glass=on] #rail{box-shadow:0 10px 24px -14px #0005}
 @media(max-height:740px) and (min-width:681px){
   :root{--gutter:10px;--railRadius:23px}

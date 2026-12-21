@@ -5,6 +5,12 @@
   const compact=s=>String(s||'').replace(/\s+/g,' ').trim();
   const text=document.body?.innerText||'';
   if(/открыта панель разработчика|доступ ограничен|прокторинг|режим контроля|для продолжения.*закрыть/i.test(text))return {state:'blocked'};
+  const score=compact(text).match(/(?:^|\s)(\d+)\s*\/\s*(\d+)\s*отвечено/i);
+  if(fill?.phase==='check'){
+    if(score&&Number(score[2])===fill.total&&Number(score[1])===fill.before+1)return {state:'saved'};
+    if(/не удалось сохранить|ошибка сохранения|нет соединения/i.test(text))return {state:'failed'};
+    return {state:'waiting'};
+  }
   const review=/просматриваете прохождение|тест пройден|Мои ответы|Ваш ответ (?:не)?верн/i.test(text);
   const title=/^задание\s*№?\s*\d+(?:\s|$)/i;
   const header=[...document.querySelectorAll('h1,h2,h3,h4,h5,h6,span,p,div,strong')].find(e=>
@@ -42,14 +48,30 @@
     const value=[...e.childNodes].map(walk).join('');
     return /^(inline|contents)/.test(style.display)?value:'\n'+value+'\n';
   };
-  let pieces=walk(block).split('\n').map(compact).filter(Boolean).filter(s=>!/^Ваш ответ|^Правильный ответ|^ответить$|^далее$|^завершить|^пропустить$|^проверить$|^верно$|^неверно$|^\+?\d+\s+балл/i.test(s));
+  const unsaved=/вы не сохранили ответ/i.test(raw);
+  let pieces=walk(block).split('\n').map(compact).filter(Boolean).filter(s=>!/^вы не сохранили ответ[.!]?$|^Ваш ответ|^Правильный ответ|^ответить$|^далее$|^завершить|^пропустить$|^проверить$|^верно$|^неверно$|^\+?\d+\s+балл/i.test(s));
   for (const option of options.slice().reverse()) if(pieces[pieces.length-1]===option)pieces.pop();
   if(pieces.length<2)return {state:'unknown'};
   const body=pieces.join('\n');
-  const editable=!review&&controls.every(e=>!e.disabled&&!e.readOnly&&!e.checked&&((mode!=='text')||!e.value));
+  const enabled=!review&&controls.every(e=>!e.disabled&&!e.readOnly);
+  const selected=mode==='text'?controls[0].value:controls.flatMap((e,i)=>e.checked?[i+1]:[]).join(',');
+  const editable=enabled&&(!selected||unsaved);
   if(!fill)return {state:'ok',body,options,mode,editable};
-  if(!editable||fill.body!==body||fill.mode!==mode||JSON.stringify(options)!==JSON.stringify(fill.options)||!fill.answer)return {state:'changed'};
-  // Никогда не переходим на следующий вопрос и не нажимаем кнопки проверки.
+  if(!enabled||fill.body!==body||fill.mode!==mode||JSON.stringify(options)!==JSON.stringify(fill.options)||!fill.answer)return {state:'changed'};
+  if(fill.phase==='confirm'){
+    if(selected!==fill.answer)return {state:'changed'};
+    if(!score||Number(score[1])>=Number(score[2]))return {state:'waiting'};
+    const buttons=[...document.querySelectorAll('button,[role=button]')].filter(e=>
+      visible(e)&&/^ответить$/i.test(compact(e.innerText))&&!e.closest('a,dialog,[role=dialog],[aria-hidden=true]'));
+    if(buttons.length!==1)return {state:'waiting'};
+    const button=buttons[0];
+    if(button.disabled||button.getAttribute('aria-disabled')==='true'||getComputedStyle(button).pointerEvents==='none')return {state:'waiting'};
+    if(button.form&&button.type==='submit')return {state:'changed'};
+    button.click();
+    return {state:'clicked',before:Number(score[1]),total:Number(score[2])};
+  }
+  if(!editable)return {state:'changed'};
+  if(selected)return {state:selected===fill.answer?'filled':'different'};
   if(mode==='text'){
     const el=controls[0];
     if(fill.answer.length>180||el.maxLength>0&&fill.answer.length>el.maxLength)return {state:'changed'};
@@ -65,6 +87,7 @@
       const el=controls[n-1];
       if(!el.isConnected||el.disabled||el.checked||!visible(el)||!block.contains(el))return {state:'changed'};
       el.click();
+      if(!el.checked)return {state:'changed'};
     }
   }
   return {state:'filled'};

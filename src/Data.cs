@@ -74,13 +74,14 @@ namespace Cdz {
     public Alerts alerts=new Alerts();
     public string lastReminder="",provider="disabled",mode="both",apiKey="";
     public string zaiKey="",attemptDay="";
-    public bool zaiBackup;
+    public bool zaiBackup,zaiRejected;
     public int ocAttempts,zaiAttempts;
     public DateTime zaiCooldown=DateTime.MinValue;
     public int version=3;
     public Dictionary<string,string> memos=new Dictionary<string,string>();
     public string theme="glass";
     public int fontSize=19;
+    public int reviewWidth; // Logical pixels. Zero uses the adaptive default.
     public DateTime cooldown=DateTime.MinValue;
   }
   public static class Data {

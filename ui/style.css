@@ -40,7 +40,7 @@ body{background:var(--bg);color:var(--primary);isolation:isolate;font-synthesis:
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none}
 :root[data-theme=glass] body::before,:root[data-theme=forest] body::before{background:url(ribbon.png) center/cover no-repeat}
 :root[data-theme=forest] body::before{filter:hue-rotate(-48deg) saturate(.89) brightness(.87)}
-body.split::before{opacity:.34}
+
 body.split #canvas{scrollbar-gutter:auto}
 body,button,input,textarea{font-family:Onest,'Segoe UI',sans-serif}
 button,input,textarea{font:inherit;color:inherit;caret-color:var(--accent)}
@@ -307,7 +307,7 @@ button:not(:disabled):active{background-color:var(--active)}
 #host{font-size:.745rem;overflow-wrap:anywhere}
 .split #workspace>.top{margin-bottom:6px}
 .split #workspace>.top h2{font-size:1.27rem}
-.split #panel{padding:0;background:none;box-shadow:none;border-radius:0;overflow:visible;backdrop-filter:none}
+.split #panel{padding:15px}
 .split #body{min-height:115px;height:125px}
 .split #panel .tools{gap:0;justify-content:space-between}
 .split #panel .tools .plain{padding:5px}
@@ -400,3 +400,29 @@ button:not(:disabled):active{background-color:var(--active)}
   .date.has::after{height:3px;width:3px;bottom:1px}
   .calendarGrid{row-gap:0}
 }
+
+#workspace{display:flex;flex-direction:column;min-width:0;margin-inline:auto}
+.split #workspace>.top h2{font-size:clamp(1.38rem,4vw,2rem)}
+.split #workspace{padding-top:8px}
+.split #tabs{border:none;background:var(--subtle);padding:4px;border-radius:15px}
+.split #tabs button[aria-pressed=true]{background:var(--sheet);color:var(--primary)}
+#editor{margin-top:12px}
+#editor summary{padding:12px 0;cursor:pointer;color:var(--secondary);font-weight:550}
+#editor[open] summary{margin-bottom:4px}
+#editor summary:focus-visible{outline:2px solid var(--accent)}
+#workspace #collect.primary{background:var(--accent);color:var(--onAccent);margin:14px 0 0;min-height:46px}
+#workspace #collect.plain{order:5;background:none;color:var(--secondary);margin:4px 0;text-align:left;justify-content:flex-start;padding-left:0;width:fit-content}
+#jobStatus{margin:12px 0;color:var(--secondary)}
+#results .answer{padding:clamp(16px,4vw,26px);margin:12px 0 0}
+#results .head{font-size:1rem}
+#results .reviewAnswer{display:block;font-size:1.45rem;font-weight:650;line-height:1.32;margin:10px 0}
+#results .row{padding-block:10px;border:0}
+#results .row p{line-height:1.55;margin-bottom:0}
+#results .tools{gap:8px}
+#results .tools:empty{display:none}
+#results .tools button{min-height:38px}
+#batchSummary .nums{gap:6px;margin-bottom:6px}
+#batchSummary .nums button{min-width:34px;min-height:36px;font-variant-numeric:tabular-nums}
+@media(max-width:430px){#batchSummary .nums{display:grid;grid-template-columns:repeat(5,1fr)}.split #host{display:none}.split #mini .plain{font-size:.875rem}}
+
+#questions{max-height:34vh;overflow:auto;scrollbar-gutter:stable;padding-right:6px}

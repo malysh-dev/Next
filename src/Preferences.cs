@@ -16,7 +16,8 @@ namespace Cdz {
     string widgetDate;
     bool HasAI {get{return data.provider=="free"||data.provider=="key"&&Models.KeyValid(data.apiKey)||data.provider=="zai"&&Models.KeyValid(data.zaiKey);}}
     bool CanCompare {get{return HasAI&&!UsingZai&&data.mode=="both";}}
-    bool Backup {get{return HasAI&&data.provider!="zai"&&data.zaiBackup&&Models.KeyValid(data.zaiKey);}}
+    bool Backup {get{return ReserveConfigured&&!data.zaiRejected;}}
+    bool ReserveConfigured {get{return HasAI&&data.provider!="zai"&&data.zaiBackup&&Models.KeyValid(data.zaiKey);}}
     bool UsingZai {get{return data.provider=="zai"||Backup&&data.cooldown>DateTime.UtcNow;}}
     DateTime NextAI {get{
       if(!HasAI)return DateTime.MinValue;
@@ -28,7 +29,7 @@ namespace Cdz {
     static bool Retryable(string code){return code=="limit"||code=="timeout"||code=="unavailable";}
     void PauseService(bool zai,string issue){
       if(!Retryable(issue))return;
-      var until=DateTime.UtcNow.AddMinutes(issue=="limit"?(zai?15:360):60);
+      var until=DateTime.UtcNow.AddMinutes(issue=="limit"?15:5);
       if(zai){if(until>data.zaiCooldown)data.zaiCooldown=until;}
       else if(until>data.cooldown)data.cooldown=until;
     }
@@ -42,7 +43,7 @@ namespace Cdz {
     object AIState(){
       bool today=data.attemptDay==Data.Today.ToString("yyyy-MM-dd");
       return new {data.provider,data.mode,hasKey=Models.KeyValid(data.apiKey),status=connection,error=connectionError,
-        hasZaiKey=Models.KeyValid(data.zaiKey),backup=data.zaiBackup,usingZai=UsingZai,
+        hasZaiKey=Models.KeyValid(data.zaiKey),data.zaiRejected,backup=data.zaiBackup,usingZai=UsingZai,
         ocRetry=PauseLabel(data.cooldown),zaiRetry=PauseLabel(data.zaiCooldown),
         ocAttempts=today?data.ocAttempts:0,zaiAttempts=today?data.zaiAttempts:0};
     }
@@ -65,6 +66,7 @@ namespace Cdz {
       }else if(m.action=="zaiKey"&&data.provider!="disabled"){
         if(!Models.KeyValid(m.text)||m.text==data.apiKey){Toast("Введите отдельный ключ Z.ai.");return;}
         bool connectReserve=m.value&&!Models.KeyValid(data.zaiKey)&&(data.provider=="free"||data.provider=="key");
+        if(data.zaiKey!=m.text)data.zaiRejected=false;
         data.zaiKey=m.text;
         if(connectReserve)data.zaiBackup=true;
         Toast(connectReserve?"Резерв Z.ai включён.":"Ключ Z.ai сохранён на устройстве.");
@@ -80,6 +82,7 @@ namespace Cdz {
         if(data.provider=="key"){data.provider="disabled";data.zaiBackup=false;}
       }else return;
       if(!HasAI)data.prepare=false;
+      if((m.action=="zaiKey"||m.action=="zaiBackup"||m.action=="aiProvider"||m.action=="aiKey")&&HasAI)RecoverAccess();
       connection="";connectionError=false;
       Save();Send();
     }
@@ -115,6 +118,8 @@ namespace Cdz {
           else issue=result.error??"invalid";
         }
         connectionError=ok<models.Length;
+        if(direct&&issue=="auth")data.zaiRejected=true;
+        if(direct&&!connectionError){data.zaiRejected=false;if(UsingZai||Backup)RecoverAccess();}
         string service=direct?"Z.ai":"OpenCode";
         connection=!connectionError?(direct?"Z.ai ответил верно":ok==2?"Обе модели ответили верно":"Модель ответила верно"):
           issue=="auth"?"Проверьте ключ и доступ "+service:issue=="price"?"Бесплатный доступ не подтверждён":

@@ -43,10 +43,16 @@ const native={
         if(m.set)questionIndex=m.set.to;
         reply({current:questionIndex,total:2});break;
       case 'read':
-        if(m.set)writes++;
+        if(m.set){
+          if(m.set.phase==='select')reply({state:'filled'});
+          else if(m.set.phase==='confirm'){writes++;reply({state:'clicked',before:0,total:2})}
+          else reply({state:'saved'});
+          break;
+        }
         reply({state:'ok',editable:true,mode:'text',options:[],body:'ЗАДАНИЕ '+questionIndex+'\n'+(questionIndex===1?'Сложите 2 и 2':secondQuestion)});break;
       case 'ask':{
         asks.push(m);
+        if(m.model==='google/gemma-4-31b-it:free'&&m.text.includes('Повтор резерва')){reply(null,'unavailable');break}
         const error=m.model.startsWith('glm-')?backupIssue:willLimit?'limit':primaryIssue;
         if(error)reply(null,error);
         else if(m.group)reply(JSON.stringify([1,2].map(n=>({n,answer:'4',why:'Сложение.'}))));
@@ -189,10 +195,20 @@ async function main(){
   await action('collect');await action('batch',{numbers:[1,2]});
   check(asks.length===firstBatch+2&&asks.slice(-2).every(a=>!a.group&&a.text.includes(secondQuestion)),'send only the changed question, no answered task');
   check(!writes&&state().drafts[0].group===state().drafts[1].group,'no automatic answers, saved as a set');
+  await action('batch',{numbers:[1,2],value:true});
+  check(writes===2&&questionIndex===1,'fill in a single action then return');
+  await action('aiProvider',{text:'disabled'});
+  secondQuestion='Сколько будет восемь минус четыре?';
+  await action('collect');await action('batch',{numbers:[1,2],anonymous:true,value:true});
+  check(asks.at(-1).model==='google/gemma-4-31b-it:free'&&!asks.at(-1).group&&writes===4&&questionIndex===1,'no key needed for missing question, fill solo and saved answers');
+  secondQuestion='Повтор резерва 2+2';
+  await action('collect');await action('batch',{numbers:[1,2],anonymous:true,value:true});
+  check(asks.at(-1).model==='google/gemma-4-26b-a4b-it:free'&&writes===6,'alternate guest model recovers unavailable service');
+  await action('aiProvider',{text:'key'});
   port({type:'site',page:'',host:'school.mos.ru',inTest:false,exam:false});
   const requestsAtLimit=asks.length;willLimit=true;
   await action('write',{id:stored.notes[0].id});
-  check(stored.notes[0].state==='waiting'&&stored.cooldown>Date.now()+5*3600000&&state().retry,'quota queue');
+  check(stored.notes[0].state==='waiting'&&stored.cooldown>Date.now()+13*60000&&stored.cooldown<Date.now()+16*60000&&state().retry,'quota queue');
   check(asks.length===requestsAtLimit+1,'stop on first quota signal');
   await action('stopNote',{id:stored.notes[0].id});
   check(stored.notes[0].state==='stopped','cancel a queued request');
@@ -220,7 +236,12 @@ async function main(){
     await action('solve',{question:{...q,body:'Проверяем '+reason}});
     check(asks.length>start&&asks.slice(start).every(x=>!x.model.startsWith('glm-')),'avoid fallback for '+reason);
   }
-  primaryIssue='';
+  primaryIssue='';willLimit=true;backupIssue='auth';
+  await action('solve',{question:{...q,body:'Повтор после отказа резерва'}});
+  check(state().drafts[0].pending&&state().ai.zaiRejected&&state().retry&&!state().ai.usingZai,'failed backup preserves queue');
+  backupIssue='';willLimit=false;
+  await action('zaiKey',{text:'DEMO_'+'7'.repeat(21)});
+  check(!state().drafts[0].pending&&state().drafts[0].displayAnswer==='4','replacement key resumes retry');
   await action('aiProvider',{text:'zai'});
   await action('solve',{question:{...q,body:'Обычное сложение'}});
   check(asks.at(-1).model==='glm-4.7-flash'&&state().ai.usingZai&&!state().ai.backup,'direct service');

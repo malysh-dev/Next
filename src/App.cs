@@ -41,18 +41,19 @@ namespace Cdz {
     public int number;
     public int[] numbers;
     public Question question;
-    public bool value;
+    public bool value,anonymous;
   }
-  public class Reading:Question { public string state; public bool editable; }
+  public class Reading:Question { public int before,total; public string state; public bool editable; }
 
   public partial class Desk:Form {
+    readonly ReviewDivider divider=new ReviewDivider();
     readonly WebView2 ui=new WebView2(), diary=new WebView2(), scanner=new WebView2(), test=new WebView2();
     readonly NotifyIcon tray=new NotifyIcon();
     readonly System.Windows.Forms.Timer pulse=new System.Windows.Forms.Timer {Interval=30000};
     readonly CancellationTokenSource lifetime=new CancellationTokenSource();
     readonly Cache data;
     readonly bool background;
-    bool ready,split,inTest,scanning,working,closed,scanAfterLogin,connected;
+    bool focusReview,ready,split,inTest,scanning,working,closed,scanAfterLogin,connected;
     DateTime nextScan=DateTime.MaxValue,lastAttempt=DateTime.MinValue;
     string notice="Подключаем дневник…",stage="scan",selected="",sourceStamp="",lastDraft="",waitText="";
     int progress,total;
@@ -62,6 +63,7 @@ namespace Cdz {
     void ApplyTheme(){
       bool dark=DarkTheme;
       BackColor=dark?Color.FromArgb(21,27,36):Color.FromArgb(247,248,251);
+      divider.ForeColor=dark?Color.FromArgb(164,178,197):Color.FromArgb(104,118,137);
       if(!IsHandleCreated)return;
       try{
         int value=dark?1:0;
@@ -83,8 +85,18 @@ namespace Cdz {
       }
       askWritten=(model,q,cancel)=>RequestAnswers(model,new[]{q},cancel)[0];
       askGroup=RequestAnswers;
+      if(data.cooldown>DateTime.UtcNow.AddMinutes(15))data.cooldown=DateTime.UtcNow.AddMinutes(15);
+      if(ReserveConfigured&&data.drafts.Any(ZaiDenied)){
+        if(!data.drafts.Any(d=>d.pending&&ZaiDenied(d)))data.zaiRejected=true;
+        RecoverAccess();
+      }
       Notes.Restore(data,library);ApplyTheme();
       foreach(var view in new[]{scanner,diary,test,ui}){view.Visible=view==ui;Controls.Add(view);}
+      divider.Visible=false;
+      divider.MoveTo=ResizeReview;
+      divider.Commit=Save;
+      Controls.Add(divider);
+      divider.BringToFront();
       ui.DefaultBackgroundColor=BackColor;
       tray.Icon=Icon;tray.Text="Next";tray.DoubleClick+=(s,e)=>RestoreDesk();tray.BalloonTipClicked+=(s,e)=>RestoreDesk();
       var menu=new ContextMenuStrip();
@@ -112,13 +124,33 @@ namespace Cdz {
       if(dayKey==d&&displayedHour==MoscowHour&&displayedPause==PauseStatus)return;
       dayKey=d;Send();
     }
+    int ReviewWidth(int w,int gap){
+      int preferred=data.reviewWidth>0&&data.reviewWidth<=32768
+        ?(int)Math.Round(data.reviewWidth*divider.ScaleFactor):Math.Min((int)(w*.44),720);
+      int minimum=Math.Min((int)(320*divider.ScaleFactor),(int)(w*.44));
+      int rightMinimum=Math.Min((int)(400*divider.ScaleFactor),w/2);
+      return Math.Max(1,Math.Max(minimum,Math.Min(preferred,w-gap-rightMinimum)));
+    }
+    void ResizeReview(int x){
+      if(!split||focusReview)return;
+      if(x==ReviewDivider.DefaultWidthRequest)data.reviewWidth=0;
+      else{
+        data.reviewWidth=Math.Max(1,(int)Math.Round(x/divider.ScaleFactor));
+        data.reviewWidth=(int)Math.Round(ReviewWidth(ClientSize.Width,divider.Width)/divider.ScaleFactor);
+      }
+      Arrange();
+    }
     void Arrange(){
       int w=ClientSize.Width,h=ClientSize.Height;
-      int left=split?Math.Min(Math.Max((int)(w*.34),350),480):w;
-      ui.SetBounds(0,0,left,h);
+      int gap=(int)Math.Round(10*divider.ScaleFactor);
+      int left=split?ReviewWidth(w,gap):w;
+      divider.Visible=split&&!focusReview;
+      divider.SetBounds(left,0,gap,h);
+      ui.SetBounds(0,0,focusReview?w:left,h);
       scanner.SetBounds(0,0,1200,820);
-      diary.SetBounds(left,0,Math.Max(1,w-left),h);test.Bounds=diary.Bounds;
-      diary.Visible=split&&!inTest;test.Visible=split&&inTest;
+      int right=left+gap;
+      diary.SetBounds(right,0,Math.Max(1,w-right),h);test.Bounds=diary.Bounds;
+      diary.Visible=split&&!focusReview&&!inTest;test.Visible=split&&!focusReview&&inTest;
     }
     WebView2 Browser {get{return inTest?test:diary;}}
     string Host(WebView2 view){
@@ -141,7 +173,7 @@ namespace Cdz {
       core.SourceChanged+=(s,e)=>{if(v!=scanner)Send();};
       core.DocumentTitleChanged+=(s,e)=>{if(v!=scanner&&scanAfterLogin)CheckLogin();};
       core.NavigationCompleted+=(s,e)=>{if(v!=scanner){Send();if(scanAfterLogin)CheckLogin();}};
-      core.WindowCloseRequested+=(s,e)=>{if(v==test){inTest=false;sourceStamp="";Arrange();Send();}};
+      core.WindowCloseRequested+=(s,e)=>{if(v==test){focusReview=false;inTest=false;sourceStamp="";Arrange();Send();}};
       core.NewWindowRequested+=(s,e)=>{
         e.Handled=true;
         if(v==scanner||!e.IsUserInitiated||(!Allowed(e.Uri)&&e.Uri!="about:blank"&&!String.IsNullOrEmpty(e.Uri)))return;
@@ -181,6 +213,7 @@ namespace Cdz {
           CheckLogin();
           if(!scanning&&!working&&data.hourly&&DateTime.UtcNow>=nextScan)await Scan();
           Reminder();
+          await GuestTick();
           if(!scanning&&!working&&HasAI&&data.hourly&&data.drafts.Any(d=>d.pending)&&DateTime.UtcNow>=NextAI)await RetryOne();
           await NextNote();
         };
@@ -219,9 +252,9 @@ namespace Cdz {
       SendNotes();RefreshWidget();
       var drafts=data.drafts.Select(d=>new {d.key,d.label,d.created,d.pending,d.answers,d.group,d.question.number,agreed=Models.Consensus(d),canFill=CanCompare&&Models.Consensus(d)!=""&&d.question.stamp!=""&&d.question.stamp==sourceStamp&&OnExam(),
         displayAnswer=Models.Display(d),canFind=OnExam()&&d.question.number>0&&d.question.stamp==QuestionStamp(d.question)});
-      ui.CoreWebView2.PostWebMessageAsJson(Data.Pack(new {type="state",ready,notice,stage,connected,split,inTest,scanning,working,selected,progress,total,lastDraft,waitText,
+      ui.CoreWebView2.PostWebMessageAsJson(Data.Pack(new {type="state",ready,notice,stage,connected,split,focusReview,inTest,scanning,working,selected,progress,total,lastDraft,waitText,
         host=Host(Browser),openTab=test.Source!=null&&test.Source.AbsoluteUri!="about:blank",hourly=data.hourly,autoStart=AutoStart,
-        retry=PauseLabel(NextAI),update=UpdateState(),
+        guestGroup,guestRetry=PauseLabel(guestAt),retry=PauseLabel(NextAI),update=UpdateState(),
         data.alerts,ai=AIState(),visible=Visible,data.lastGood,data.lastCheck,items=data.items,drafts=drafts.ToList()}));
     }
     void Toast(string content){
@@ -248,9 +281,10 @@ namespace Cdz {
           case "init":Send();break;
           case "open":OpenDiary(null);break;
           case "select":var row=data.items.FirstOrDefault(x=>x.id==msg.id);if(row!=null)OpenDiary(row);break;
-          case "list":split=false;sourceStamp="";Arrange();Send();break;
-          case "tab":inTest=msg.value;split=true;sourceStamp="";Arrange();Send();break;
-          case "closeTest":test.CoreWebView2.Navigate("about:blank");sourceStamp="";inTest=false;Arrange();Send();break;
+          case "focusReview":if(split){focusReview=msg.value;Arrange();Send();}break;
+          case "list":guestGroup="";focusReview=false;split=false;sourceStamp="";Arrange();Send();break;
+          case "tab":guestGroup="";focusReview=false;inTest=msg.value;split=true;sourceStamp="";Arrange();Send();break;
+          case "closeTest":guestGroup="";focusReview=false;test.CoreWebView2.Navigate("about:blank");sourceStamp="";inTest=false;Arrange();Send();break;
           case "scan":await Scan();break;
           case "hourly":data.hourly=msg.value;nextScan=DateTime.UtcNow.AddHours(1);Save();Send();break;
           case "startup":AutoStart=msg.value;Send();break;
@@ -267,7 +301,7 @@ namespace Cdz {
           case "saveMemo":case "getMemo":Memo(msg);break;
           case "aiProvider":case "aiMode":case "aiKey":case "forgetKey":case "zaiKey":case "forgetZai":case "zaiBackup":
             ConnectionOption(msg);
-            if((msg.action=="zaiKey"||msg.action=="zaiBackup")&&UsingZai&&data.hourly&&!scanning)
+            if((msg.action=="zaiKey"||msg.action=="zaiBackup")&&HasAI&&NextAI<=DateTime.UtcNow&&data.hourly&&!scanning)
               await RetryOne();
             break;
           case "openZai":System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://z.ai/manage-apikey/apikey-list"){UseShellExecute=true});break;
@@ -290,15 +324,16 @@ namespace Cdz {
           case "hide":Hide();break;
           case "read":await ReadQuestion();break;
           case "collect":await Collect();break;
-          case "batch":await SubmitBatch(msg.numbers);break;
+          case "retryGuest":await RetryGuest(msg.id,msg.value);break;
+          case "batch":await SubmitBatch(msg.numbers,msg.value,msg.anonymous);break;
           case "fillBatch":await FillBatch(msg.id,msg.numbers);break;
           case "find":await FindQuestion(msg.id);break;
           case "solve":await Solve(msg.question);break;
           case "fill":await Fill(msg.id);break;
           case "draft":ShowDraft(msg.id);break;
           case "remove":if(!working){data.drafts.RemoveAll(d=>d.key==msg.id);Save();lastDraft="";Send();}break;
-          case "cancel":if(job!=null)job.Cancel();break;
-          case "retry":if(!working&&RequireAI()){var d=data.drafts.Find(x=>x.key==msg.id);if(d!=null)await RunGroup(PendingGroup(d));}break;
+          case "cancel":guestGroup="";if(job!=null)job.Cancel();else Send();break;
+          case "retry":if(!working&&RequireAI()){var d=data.drafts.Find(x=>x.key==msg.id);if(d!=null)await RunGroup(PendingGroup(d,true));}break;
         }
       }catch(OperationCanceledException){}catch(InvalidDataException ex){Toast(ex.Message);}catch(Exception){Toast("Операция не завершена. Проверьте открытую вкладку и повторите.");}
     }

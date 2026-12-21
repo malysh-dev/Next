@@ -27,8 +27,8 @@ function confirmAction(title,text,label,fn){
   d.returnValue='cancel';d.onclose=()=>{if(d.returnValue==='ok')fn()};d.showModal();
 }
 const canCheckTwice=()=>state.ai?.mode==='both'&&!state.ai?.usingZai&&state.ai?.provider!=='zai'&&!needsConnection();
-const modelTitle=id=>({'mimo-v2.6-flash-free':'MiMo V2.6 Flash','hy4-flash-free':'Hy4 Flash','glm-4.7-flash':'Z.ai · GLM-4.7-Flash','glm-4.6v-flash':'Z.ai · GLM-4.6V-Flash','chat-review':'ChatGPT'}[id]||'Модель');
-const errors={auth:'Проверьте ключ и доступ к модели в настройках ИИ.',limit:'Лимит бесплатных запросов исчерпан.',price:'Бесплатность модели не подтверждена. Запрос остановлен.',unavailable:'Сервис временно недоступен.',timeout:'Модель не успела ответить.',cancelled:'Остановлено.',missing:'Не найден OpenCode.',unclear:'Не хватает данных для ответа.',invalid:'Ответ или файл не удалось прочитать.'};
+const modelTitle=id=>({'google/gemma-4-26b-a4b-it:free':'GrexLabs · Gemma 26B','google/gemma-4-31b-it:free':'GrexLabs','mimo-v2.6-flash-free':'MiMo V2.6 Flash','hy4-flash-free':'Hy4 Flash','glm-4.7-flash':'Z.ai · GLM-4.7-Flash','glm-4.6v-flash':'Z.ai · GLM-4.6V-Flash','saved-choice':'Из истории','chat-review':'ChatGPT'}[id]||'Модель');
+const errors={guestDenied:'Сервис отклонил бесплатный запрос.',busy:'Сервис перегружен (503).',auth:'Проверьте ключ и доступ к модели в настройках ИИ.',limit:'Лимит бесплатных запросов исчерпан.',price:'Бесплатность модели не подтверждена. Запрос остановлен.',unavailable:'Сервис временно недоступен.',timeout:'Модель не успела ответить.',cancelled:'Остановлено.',missing:'Не найден OpenCode.',unclear:'Не хватает данных для ответа.',invalid:'Ответ или файл не удалось прочитать.'};
 const sameGroup=id=>id?state.drafts.filter(x=>x.group===id).sort((a,b)=>a.number-b.number):[];
 const completeCount=rows=>'Готово '+rows.filter(r=>r.displayAnswer).length+' из '+rows.length;
 const reviewStatus=r=>r.agreed?'Ответы совпали':r.pending?'В очереди':r.displayAnswer?'Ответ для проверки':r.answers.length===2&&!r.answers.some(a=>a.error)?'Модели не согласны':'Нужна проверка';
@@ -73,38 +73,70 @@ function result(){
     line.append(el('small','',completeCount(group)+(matched?' · Совпало '+matched:'')));
     if(!state.working&&group.length>1)line.append(btn('Все ответы','plain',()=>reviewList(d.group)));
     $('batchSummary').replaceChildren(line,choices);
-    const fillable=group.filter(x=>x.canFind&&x.agreed&&!x.pending&&canCheckTwice());
-    if(fillable.length&&!state.working)$('batchSummary').append(btn('Проверить перед заполнением','outline',()=>previewFill(d.group,fillable)));
+    const fillable=group.filter(x=>x.canFind&&x.displayAnswer&&!x.pending);
+    if(fillable.length&&!state.working)$('batchSummary').append(btn('Заполнить тест · '+fillable.length,'outline',()=>previewFill(d.group,fillable)));
   }
+  const exam=!$('read').hidden,compact=!!d||exam;
+  const editor=$('editor');
+  if(editor.dataset.key!==(d?.key||String(exam))){
+    editor.dataset.key=d?.key||String(exam);
+    editor.open=!compact||(!d&&!!($('body').value||image));
+  }
+  editor.querySelector('summary').textContent=d?'Условие и варианты':exam?'Один вопрос или снимок':'Ввести вопрос';
+  show('editor',!$('panel').hidden);
+  show('instructions',state.split&&!exam&&!d&&$('loginGuide').hidden);
+  show('modelNote',!compact&&$('loginGuide').hidden);
+  show('solve',!d&&!state.working);
+  show('jobStatus',state.working);
+  $('jobStatus').textContent=state.waitText||'Идёт разбор…';
+  $('collect').textContent=d?'Собрать тест заново':'Разобрать тест';
+  $('collect').className=d?'plain':'primary';
+  $('collect').hidden=!exam||state.working;
   if(!d)return;
-  const card=el('article','answer'),hasError=d.answers.some(x=>x.error);
+  const card=el('article','answer sheet'),hasError=d.answers.some(x=>x.error);
   const solo=d.answers.length===1&&!hasError&&!d.pending;
-  const title=d.agreed?'Ответы совпали':d.pending&&state.working?'Получаем ответы':d.pending?'Ожидает повтора':hasError?'Проверка не завершена':solo?d.answers[0].model==='chat-review'?'Разбор из чата':'Ответ одной модели':'Ответы различаются';
+  const denied=d.answers.find(a=>a.error==='auth');
+  const service=denied?.model?.startsWith('glm-')?'Z.ai':'OpenCode';
+  const title=denied?service+' отклонил ключ':d.agreed?'Ответы совпали':d.pending&&state.working?'Получаем ответы':d.pending?'Ожидает повтора':hasError?'Проверка не завершена':solo?d.answers[0].model==='chat-review'?'Разбор из чата':'Ответ одной модели':'Ответы различаются';
   card.append(el('div','head '+(d.agreed?'success':solo?'':'warn'),title));
-  if(d.agreed)card.append(el('p','', 'Сверьте объяснения перед отправкой. Обе модели могут ошибиться.'));
-  if(d.pending&&state.retry)card.append(el('p','',state.hourly?'Повтор не раньше '+state.retry+' мск, пока программа открыта.':'Автоповтор отключён. Вопрос сохранён.'));
+  if(denied)card.append(el('p','',service==='Z.ai'?'Замените ключ Z.ai в настройках ИИ и проверьте подключение.':'Проверьте ключ OpenCode в настройках ИИ.'));
+  if(state.focusReview&&$('body').value){
+    const lines=$('body').value.trim().split('\n').filter(t=>!/^задание\s+\d+$|^выберите (один|несколько)/i.test(t));
+    card.append(el('p','prompt',lines.join('\n')||$('body').value));
+  }
+  if(d.displayAnswer)card.append(el('strong','reviewAnswer',d.displayAnswer));
+  const guestWaiting=d.group&&state.guestGroup===d.group&&!d.displayAnswer;
+  if(guestWaiting)card.append(el('p','',state.guestRetry?'Повтор GrexLabs после '+state.guestRetry+' мск, пока открыт тест.':'Ожидаем повтор GrexLabs.'));
+  else if(d.pending&&state.retry)card.append(el('p','',state.hourly?'Повтор не раньше '+state.retry+' мск, пока программа открыта.':'Автоповтор отключён. Вопрос сохранён.'));
   for(const a of d.answers){
+    if(a.error==='auth'||!a.model?.startsWith('google/gemma-')&&d.pending&&state.retry&&['limit','timeout','unavailable'].includes(a.error))continue;
     const r=el('div','row');r.append(el('small','',modelTitle(a.model)));
     if(a.error)r.append(el('span','warn',errors[a.error]||'Нет ответа.'));
     else {
       const sol=mode==='text'?a.answer:a.answer.split(',').map(n=>'Вариант '+n+' — '+options[Number(n)-1]).join(' · ');
-      r.append(el('strong','',sol),el('p','',a.why));
+      if(!d.displayAnswer)r.append(el('strong','',sol));
+      r.append(el('p','',a.why));
     }
     card.append(r);
   }
   const ops=el('div','tools');
   if(d.agreed){
     ops.append(btn('Копировать ответ','outline',()=>copy(d.agreed)));
-    if(d.canFill&&!state.working)ops.append(btn('Подставить','primary',()=>confirmAction('Подставить ответ?','Изменится поле текущего вопроса. Сайт может сразу сохранить выбор. Кнопки проверки и отправки приложение не нажимает.','Подставить',()=>send('fill',{id:d.key}))));
+    if(d.canFill&&!state.working)ops.append(btn('Ответить','primary',()=>confirmAction('Отправить ответ в МЭШ?','Next выберет этот ответ и нажмёт «Ответить». Изменить его после этого может быть нельзя.','Ответить',()=>send('fill',{id:d.key}))));
   }
-  if(!d.canFill&&d.canFind&&!state.working)ops.append(btn('Открыть № '+d.number,'outline',()=>send('find',{id:d.key})));
+  if(!state.focusReview&&!d.canFill&&d.canFind&&!state.working)ops.append(btn('Открыть № '+d.number,'outline',()=>send('find',{id:d.key})));
+  if(guestWaiting&&!state.working)ops.append(btn('Отменить повтор GrexLabs','outline',()=>send('cancel')));
   if((hasError||d.pending)&&!state.working){
-    if(!state.retry)ops.append(btn(group.length>1&&d.pending?'Повторить оставшиеся':'Повторить сейчас','outline',()=>send('retry',{id:d.key})));
+    if(!guestWaiting&&d.group&&group.some(x=>x.canFind&&!x.displayAnswer&&x.answers.every(a=>a.error))){
+      ops.append(btn('Повторить через GrexLabs','primary',()=>confirmAction('Повторить и заполнить?','Текст и варианты нерешённых вопросов получит GrexLabs. Next нажмёт «Ответить» для каждого готового ответа.','Повторить и заполнить',()=>send('retryGuest',{id:d.group,value:true}))));
+    }
+    if(denied)ops.append(btn('Настройки ИИ','primary',()=>studio.openSettings('ai')));
+    if(!state.retry)ops.append(btn(group.length>1?'Повторить оставшиеся':'Повторить сейчас','outline',()=>send('retry',{id:d.key})));
     else if(state.ai?.ocRetry&&!state.ai.backup&&['free','key'].includes(state.ai.provider))
       ops.append(btn('Подключить резерв','outline',()=>studio.openSettings('ai')));
   }
-  if(solo)ops.append(btn('Копировать ответ','outline',()=>copy(d.answers[0].answer)));
-  if(!hasError&&!d.agreed&&!d.pending)card.append(el('p','', 'Выберите ответ самостоятельно. Автозаполнение отключено.'));
+  if(solo)ops.append(btn('Копировать ответ','outline',()=>copy(mode==='one'?options[Number(d.answers[0].answer)-1]||d.answers[0].answer:d.answers[0].answer)));
+
   card.append(ops);target.append(card);
 }
 function history(){
@@ -131,7 +163,10 @@ function render(){
   show('tabs',state.split||phone&&(state.openTab||inline)&&!$('workspace').hidden);show('backBtn',state.split);show('instructions',state.split);
   show('inDiary',!inline);show('inTest',state.openTab||inline);show('closeTest',state.inTest);show('read',exam);
   $('inTest').textContent=phone?'К тесту':'Задание';
-  show('collect',!$('read').hidden);
+  show('focusReview',state.split&&exam&&!phone);
+  $('focusReview').textContent=state.focusReview?'Показать МЭШ':'Скрыть МЭШ';
+  $('focusReview').onclick=()=>send('focusReview',{value:!state.focusReview});
+  if(state.focusReview)show('tabs',false);
   $('inTest').setAttribute('aria-pressed',String(state.inTest));$('inDiary').setAttribute('aria-pressed',String(!state.inTest));
   $('host').textContent=state.host;
   $('diary').disabled=!state.ready;$('startup').checked=state.autoStart;$('hourly').checked=state.hourly;
@@ -144,7 +179,7 @@ function render(){
   $('instructions').textContent=state.host==='uchebnik.mos.ru'?'Откройте нужный вопрос, затем проверьте, что условие прочитано полностью.':sel?'Найдите «'+sel.title+'» и нажмите «Перейти». Проверьте таймер и число попыток перед началом.':!state.connected?'Войдите на странице МЭШ справа. Вернитесь к списку и нажмите «Обновить», если он не обновится сам.':'Выберите материал в дневнике. Можно вернуться к списку, не закрывая задание.';
   $('nh').textContent=state.drafts.length||'';
   const count=state.drafts.filter(d=>d.pending).length;
-  $('modelNote').textContent=state.retry&&count?'В очереди — '+count+'. '+(state.hourly?'Следующая попытка после '+state.retry+' мск.':'Автоповтор выключен.'):state.retry?'Новые запросы к ИИ на паузе до '+state.retry+' мск. Сохранённые ответы доступны.':'Только бесплатные модели. Ответы в МЭШ отправляете вы.';
+  $('modelNote').textContent=state.retry&&count?'В очереди — '+count+'. '+(state.hourly?'Следующая попытка после '+state.retry+' мск.':'Автоповтор выключен.'):state.retry?'Новые запросы к ИИ на паузе до '+state.retry+' мск. Сохранённые ответы доступны.':'Только бесплатные модели. Завершаете тест вы.';
   dashboard();history();updateButtons();result();
 }
 function showImage(container,data,description){
@@ -160,6 +195,7 @@ function setQuestion(q={},draft=''){
   $('options').replaceChildren(...options.map(v=>el('li','',v)));show('options',!!options.length);
   showImage('picture',image,'Вложение к вопросу');
   updateButtons();result();
+  if(!draft&&($('body').value||image))$('editor').open=true;
 }
 async function copy(value,notify=true){
   try{if(api?.copy)await api.copy(value);else await navigator.clipboard.writeText(value);if(notify)toast('Скопировано');return true;}
@@ -192,11 +228,20 @@ $('copyQuestion').onclick=()=>copy([$('body').value,...options.map((v,i)=>(i+1)+
 $('clear').onclick=()=>setQuestion();
 $('solve').onclick=()=>send('solve',{question:{body:$('body').value,options,mode,image,stamp}});
 $('historyBtn').onclick=()=>{history();$('historyModal').showModal()};
-$('collect').onclick=()=>confirmAction('Собрать вопросы?','Программа пройдёт по доступным номерам в открытом тесте. Таймер не останавливается. Ответы не изменятся. Перед обращением к моделям вы увидите список.','Собрать',()=>send('collect'));
+$('collect').onclick=()=>send('collect');
+function batchLabel(){
+  const reserve=$('batchGrex').checked;
+  $('sendBatch').textContent=!reserve&&needsConnection()?'Подключить ИИ':
+    !reserve&&state.retry?'Поставить в очередь':$('batchFill').checked?'Решить и заполнить':'Только решить';
+  $('batchPrivacy').textContent='Уберите личные данные. '+(needsConnection()?
+    reserve?'Выбранные вопросы получит GrexLabs.':'Для решения нужен ИИ.':
+    'Основной сервис — '+(state.ai?.provider==='zai'?'Z.ai':state.ai?.backup&&!state.ai?.zaiRejected?'OpenCode с резервом Z.ai':'OpenCode')+'.');
+}
+$('batchGrex').onchange=$('batchFill').onchange=batchLabel;
 function previewBatch(m){
   const root=$('questions');root.replaceChildren();
   const skip=Array.from({length:m.total},(_,i)=>i+1).filter(n=>!m.questions.some(q=>q.number===n));
-  $('batchCount').textContent='Прочитано '+m.questions.length+' из '+m.total+'. '+(skip.length?'Проверьте отдельно № '+skip.join(', ')+'.':'');
+  $('batchCount').textContent='Таймер МЭШ не останавливается. Прочитано '+m.questions.length+' из '+m.total+'. '+(skip.length?'Проверьте отдельно № '+skip.join(', ')+'.':'');
   for(const q of m.questions){
     const row=el('label'),check=el('input');check.type='checkbox';check.value=String(q.number);check.checked=true;
     row.append(check,el('span','',[q.body,...q.options.map((s,i)=>(i+1)+'. '+s)].join('\n')));root.append(row);
@@ -213,8 +258,8 @@ function previewBatch(m){
     const ok=await copy(text,false);
     label.textContent=ok?'Вопросы скопированы':'Выделите текст и нажмите Ctrl + C';
   };
-  $('sendBatch').textContent=needsConnection()?'Подключить ИИ':state.retry?'Поставить в очередь':canCheckTwice()?'Решить и сверить':'Решить';
-  $('batchModal').showModal();
+  batchLabel();
+  $('batchModal').showModal();$('batchModal').scrollTop=0;
 }
 function previewFill(key,group){
   const root=$('agreedQuestions');root.replaceChildren();
@@ -234,9 +279,9 @@ function previewFill(key,group){
   $('fillModal').showModal();
 }
 $('sendBatch').onclick=()=>{
-  if(needsConnection()){studio.openSettings('ai');return}
+  if(needsConnection()&&!$('batchGrex').checked){studio.openSettings('ai');return}
   const numbers=[...$('questions').querySelectorAll('input:checked')].map(e=>Number(e.value));
-  $('batchModal').close();send('batch',{numbers});
+  $('batchModal').close();send('batch',{numbers,value:$('batchFill').checked,anonymous:$('batchGrex').checked});
 };
 $('prefs').onclick=()=>$('settingsModal').showModal();
 $('showManual').onclick=()=>{preferManual=true;render();$('body').focus()};

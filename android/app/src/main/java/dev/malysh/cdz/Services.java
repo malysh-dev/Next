@@ -17,6 +17,7 @@ import org.xmlpull.v1.XmlPullParser;
 /** Direct HTTPS only. Public book requests and model requests share no cookies. */
 final class Services {
     static final String API="https://opencode.ai/inference/openai/v1";
+    static final String GREX="https://www.grexlabs.in/api/v1/chat/completions";
     static final String ZAPI="https://api.z.ai/api/paas/v4/chat/completions";
     static final String ZPRICE="https://docs.z.ai/guides/overview/pricing.md";
     static final String ZTEXT="glm-4.7-flash",ZVISION="glm-4.6v-flash";
@@ -56,9 +57,11 @@ final class Services {
             h.setRequestProperty("User-Agent","CdzDesk/3.2 (Android)");
             h.setRequestProperty("Accept",mime);
             if(body!=null){
-                if(!(ZAPI.equals(url)||(API+"/chat/completions").equals(url))||key==null||!key.matches(KEY))throw new Problem("invalid");
+                if(GREX.equals(url)){
+                    if(key!=null)throw new Problem("invalid");
+                }else if(!(ZAPI.equals(url)||(API+"/chat/completions").equals(url))||key==null||!key.matches(KEY))throw new Problem("invalid");
                 h.setRequestMethod("POST");h.setDoOutput(true);
-                h.setRequestProperty("Authorization","Bearer "+key);
+                if(key!=null)h.setRequestProperty("Authorization","Bearer "+key);
                 h.setRequestProperty("Content-Type","application/json; charset=utf-8");
                 byte[] data=body.getBytes(StandardCharsets.UTF_8);
                 h.setFixedLengthStreamingMode(data.length);
@@ -139,14 +142,15 @@ final class Services {
     String answer(Context ctx,JSONObject args,int g)throws Exception{
         String id=args.getString("model"),text=args.getString("text"),img=args.optString("image");
         boolean zai=ZTEXT.equals(id)||ZVISION.equals(id);
+        boolean anonymous=("google/gemma-4-31b-it:free".equals(id)||"google/gemma-4-26b-a4b-it:free".equals(id))&&img.isEmpty();
         if(zai&&!(img.isEmpty()?ZTEXT:ZVISION).equals(id))throw new Problem("invalid");
-        if(!(MIMO.equals(id)||HY.equals(id)||zai)||text.length()>85000||text.length()==0||img.length()>3400000)throw new Problem("invalid");
-        String key=Vault.read(ctx,zai?"zai":"access");
-        if(!key.matches(KEY))throw new Problem("auth");
+        if(!(MIMO.equals(id)||HY.equals(id)||zai||anonymous)||text.length()>85000||text.length()==0||img.length()>3400000)throw new Problem("invalid");
+        String key=anonymous?null:Vault.read(ctx,zai?"zai":"access");
+        if(!anonymous&&!key.matches(KEY))throw new Problem("auth");
         if(zai){
             String prices=new String(fetch(ZPRICE,512000,"text/markdown",null,null,g),StandardCharsets.UTF_8);
             if(!zaiFree(prices,id))throw new Problem("price");
-        }else{
+        }else if(!anonymous){
             JSONObject catalog=new JSONObject(new String(fetch(API+"/models",6000000,"application/json",null,null,g),StandardCharsets.UTF_8));
             if(!free(catalog,id))throw new Problem("price");
         }
@@ -159,8 +163,8 @@ final class Services {
         }
         JSONObject request=new JSONObject().put("model",id).put("stream",false).put("messages",new JSONArray().put(user));
         if(zai)request.put("thinking",new JSONObject().put("type","disabled")).put("max_tokens",args.optBoolean("group")?8192:4096);
-        String raw=new String(fetch(zai?ZAPI:API+"/chat/completions",400000,"application/json",request.toString(),key,g),StandardCharsets.UTF_8);
-        if(raw.contains(key))throw new Problem("invalid");
+        String raw=new String(fetch(anonymous?GREX:zai?ZAPI:API+"/chat/completions",400000,"application/json",request.toString(),key,g),StandardCharsets.UTF_8);
+        if(key!=null&&raw.contains(key))throw new Problem("invalid");
         JSONObject response=new JSONObject(raw);
         if(zai&&!id.equalsIgnoreCase(response.optString("model")))throw new Problem("invalid");
         JSONObject choice=response.getJSONArray("choices").getJSONObject(0);

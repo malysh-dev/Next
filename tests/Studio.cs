@@ -121,7 +121,7 @@ namespace Cdz {
         var note=new Note{subject="Математика",task="Чему равна сумма двух двоек?",id="reserve-demo",manual=true};
         await Prepare(note);
         Expect(note.state=="draft"&&note.answer=="4"&&note.model=="GLM-4.7-Flash"&&route.SequenceEqual(new[]{Models.Mimo,Models.ZaiText}),"free quota fallback for a written question");
-        Expect(data.ocAttempts==1&&data.zaiAttempts==1&&data.cooldown>DateTime.UtcNow.AddHours(5)&&NextAI<=DateTime.UtcNow&&UsingZai&&!CanCompare,"daily reset, reserve stays available");
+        Expect(data.ocAttempts==1&&data.zaiAttempts==1&&data.cooldown>DateTime.UtcNow.AddMinutes(13)&&data.cooldown<DateTime.UtcNow.AddMinutes(16)&&NextAI<=DateTime.UtcNow&&UsingZai&&!CanCompare,"daily reset, reserve stays available");
         await WaitJs("state.ai.usingZai&&state.ai.ocRetry&&!state.retry&&$('ocAttempts').textContent==='1'&&$('zaiAttempts').textContent==='1'&&$('aiShort').textContent.includes('резерв')","independent limits in settings");
         await TestConnection();Expect(route.Count==2,"no connection ping during cooldown");
         await TestConnection(true);Expect(route.Count==3&&route.Last()==Models.ZaiText&&!connectionError,"check backup explicitly");
@@ -167,6 +167,29 @@ namespace Cdz {
         };
         await RunGroup(rows,true);
         Expect(route.SequenceEqual(new[]{Models.Mimo,Models.Hy})&&rows.All(d=>!d.pending&&d.answers.Single().model==Models.Mimo),"do not send a third request when first model succeeded");
+        data.zaiCooldown=data.cooldown=DateTime.MinValue;
+        var shuffled=new Question{body=rows[0].question.body,mode="one",options=new List<string>{"4","5","3"}};
+        Expect(Reordered(rows,shuffled).answer=="1","map shuffled options by text");
+        shuffled.options[1]="4";
+        Expect(Reordered(rows,shuffled)==null,"no ambiguous reuse");
+        foreach(var row in rows)row.answers.Clear();
+        data.drafts.AddRange(rows);
+        route.Clear();
+        askGroup=(model,qs,token)=>{
+          route.Add(model);
+          return qs.Select(q=>new Answer{model=model,error=Models.ZaiModel(model)?"auth":"limit"}).ToList();
+        };
+        await RunGroup(rows,true);
+        Expect(route.Count==2&&!UsingZai&&NextAI>DateTime.UtcNow&&rows.All(d=>d.pending&&ZaiDenied(d)),"bad backup key waits for primary without dropping questions");
+        await RetryOne();Expect(route.Count==2,"no repeated auth calls during pause");
+        rows.ForEach(d=>d.pending=false);
+        Expect(PendingGroup(rows[0],true).Count==10,"retry all failed questions");
+        ConnectionOption(new MessageIn{action="zaiKey",text="DEMO_"+new string('7',21)});
+        Expect(UsingZai&&rows.All(d=>d.pending),"new key resumes previous auth errors");
+        askGroup=(model,qs,token)=>qs.Select(q=>new Answer{model=model,answer="2",why="OK"}).ToList();
+        await RetryOne();
+        Expect(rows.All(d=>!d.pending&&Models.Display(d)!=""),"recover entire group");
+        data.drafts.Clear();
         data.zaiCooldown=data.cooldown=DateTime.MinValue;
         ConnectionOption(new MessageIn{action="aiProvider",text="zai"});
         Expect(HasAI&&!CanCompare&&!Backup&&UsingZai,"direct GLM provider");
@@ -241,15 +264,9 @@ namespace Cdz {
       await WaitJs("state.ready&&document.documentElement.classList.contains('collapsed')&&$('wallMedia').querySelector('img')?.naturalWidth===48&&document.documentElement.dataset.theme==='glass'","image and sidebar survive reload");
       await Js("$('collapse').click();$('designBtn').click();document.querySelector('[data-visual=wall]').click();$('unloadWall').click()");
       await WaitJs("!$('wallMedia').childElementCount&&$('unloadWall').hidden","remove file");
-      await Js(@"(()=>{
-        const canvas=document.createElement('canvas');canvas.width=80;canvas.height=64;
-        const ctx=canvas.getContext('2d'),stream=canvas.captureStream(12);
-        const recorder=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp8'}),chunks=[];
-        recorder.ondataavailable=ev=>chunks.push(ev.data);
-        recorder.onstop=()=>{stream.getTracks().forEach(x=>x.stop());window.clipFixture=new Blob(chunks,{type:'video/webm'});studio.setMedia(clipFixture,true).catch(e=>window.cdzFailure=e.message)};
-        recorder.start();let i=0;
-        const loop=setInterval(()=>{ctx.fillStyle=i%2?'#606':'#406';ctx.fillRect(0,0,80,64);if(++i===9){clearInterval(loop);recorder.stop()}},90);
-      })()");
+      // A hidden WebView may suspend canvas.captureStream. Use a fixed 0.9s VP8 clip.
+      string clip=Convert.ToBase64String(System.IO.File.ReadAllBytes(System.IO.Path.Combine(Data.Root,"clip.webm")));
+      await Js("window.clipFixture=new Blob([Uint8Array.from(atob('"+clip+"'),c=>c.charCodeAt(0))],{type:'video/webm'});studio.setMedia(clipFixture,true).catch(e=>window.cdzFailure=e.message)");
       await WaitJs("$('wallMedia').querySelector('video')?.readyState>=2&&$('wallMedia').firstChild.muted&&$('wallMedia').firstChild.loop","local video muted loop",12);
       await Js("studio.receive({type:'visibility',visible:false})");
       await WaitJs("$('wallMedia').firstChild.paused","hidden video stops");

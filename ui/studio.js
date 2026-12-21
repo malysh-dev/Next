@@ -396,7 +396,7 @@ const studio=(()=>{
     const safety='Уберите имена, ссылки и личные данные.';
     $('privacy').textContent=setup?'Для разбора подключите ИИ в настройках. Текст и снимок остаются на устройстве до запроса.':'В '+route+' уйдут текст, варианты и приложенный снимок. '+safety;
     $('batchPrivacy').textContent='Проверьте текст и снимите отметки с лишнего. '+(setup?'Сначала подключите ИИ в настройках.':'В '+route+' уйдут только выбранные условия и варианты ответа.');
-    if($('batchModal').open)batchLabel();
+    if(!$('batchReady').hidden)batchLabel();
     $('sourcePrivacy').textContent=setup?'Для разбора подключите ИИ. Пока открыто это окно, введённое условие и снимок сохранятся.':'В '+route+' уйдут предмет, условие и добавленные материалы. '+safety;
     updateSource();
     $('phoneSettings').setAttribute('aria-pressed',String($('settingsModal').open));

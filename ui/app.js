@@ -92,7 +92,8 @@ function result(){
   $('jobStatus').textContent=state.waitText||'Идёт разбор…';
   $('collect').textContent=d?'Собрать тест заново':'Разобрать тест';
   $('collect').className=d?'plain':'primary';
-  $('collect').hidden=!exam||state.working;
+  $('collect').hidden=!exam||state.working||!$('batchReady').hidden;
+  if(!$('batchReady').hidden)batchLabel();
   if(!d)return;
   const card=el('article','answer sheet'),hasError=d.answers.some(x=>x.error);
   const solo=d.answers.length===1&&!hasError&&!d.pending;
@@ -229,27 +230,37 @@ $('copyQuestion').onclick=()=>copy([$('body').value,...options.map((v,i)=>(i+1)+
 $('clear').onclick=()=>setQuestion();
 $('solve').onclick=()=>send('solve',{question:{body:$('body').value,options,mode,image,stamp}});
 $('historyBtn').onclick=()=>{history();$('historyModal').showModal()};
-$('collect').onclick=()=>send('collect');
+function clearBatch(){
+  $('batchReady').hidden=true;
+  $('batchOptions').open=false;
+  $('questions').replaceChildren();
+  $('copyBatch').onclick=null;
+}
+$('rescanBatch').onclick=$('collect').onclick=()=>{clearBatch();send('collect')};
 function batchLabel(){
   const reserve=$('batchGrex').checked;
   $('sendBatch').textContent=!reserve&&needsConnection()?'Подключить ИИ':
     !reserve&&state.retry?'Поставить в очередь':$('batchFill').checked?'Решить и заполнить':'Только решить';
-  $('batchPrivacy').textContent='Уберите личные данные. '+(needsConnection()?
-    reserve?'Выбранные вопросы получит GrexLabs.':'Для решения нужен ИИ.':
-    'Основной сервис — '+(state.ai?.provider==='zai'?'Z.ai':state.ai?.backup&&!state.ai?.zaiRejected?'OpenCode с резервом Z.ai':'OpenCode')+'.');
+  const services=needsConnection()?[]:[state.ai?.provider==='zai'?'Z.ai':state.ai?.backup&&!state.ai?.zaiRejected?'OpenCode / Z.ai':'OpenCode'];
+  if(reserve)services.push('GrexLabs');
+  $('batchPrivacy').textContent=services.length?services.join(' · ')+($('batchFill').checked?' · Ответы будут отправлены в МЭШ.':''):'Для решения нужен ИИ.';
+  $('sendBatch').disabled=state.working||!$('questions').querySelector('input:checked');
+  $('rescanBatch').disabled=state.working;
 }
 $('batchGrex').onchange=$('batchFill').onchange=batchLabel;
 function previewBatch(m){
   const root=$('questions');root.replaceChildren();
-  const skip=Array.from({length:m.total},(_,i)=>i+1).filter(n=>!m.questions.some(q=>q.number===n));
-  $('batchCount').textContent='Таймер МЭШ не останавливается. Прочитано '+m.questions.length+' из '+m.total+'. '+(skip.length?'Проверьте отдельно № '+skip.join(', ')+'.':'');
+  $('batchOptions').open=false;
   for(const q of m.questions){
     const row=el('label'),check=el('input');check.type='checkbox';check.value=String(q.number);check.checked=true;
     row.append(check,el('span','',[q.body,...q.options.map((s,i)=>(i+1)+'. '+s)].join('\n')));root.append(row);
   }
   const clip=$('copyBatch'),label=clip.querySelector('span');
   root.onchange=()=>{
-    clip.disabled=$('sendBatch').disabled=!root.querySelector('input:checked');
+    const count=root.querySelectorAll('input:checked').length;
+    $('batchCount').textContent='Выбрано '+count+' из '+m.total+' · Настройки';
+    clip.disabled=!count;
+    batchLabel();
     label.textContent='Скопировать выбранные';
   };
   root.onchange();
@@ -259,8 +270,10 @@ function previewBatch(m){
     const ok=await copy(text,false);
     label.textContent=ok?'Вопросы скопированы':'Выделите текст и нажмите Ctrl + C';
   };
-  batchLabel();
-  $('batchModal').showModal();$('batchModal').scrollTop=0;
+  $('batchReady').hidden=false;
+  if(window.cdzBridge)view('workspace');
+  setQuestion();
+  $('batchReady').scrollIntoView({block:'nearest'});
 }
 function previewFill(key,group){
   const root=$('agreedQuestions');root.replaceChildren();
@@ -282,7 +295,7 @@ function previewFill(key,group){
 $('sendBatch').onclick=()=>{
   if(needsConnection()&&!$('batchGrex').checked){studio.openSettings('ai');return}
   const numbers=[...$('questions').querySelectorAll('input:checked')].map(e=>Number(e.value));
-  $('batchModal').close();send('batch',{numbers,value:$('batchFill').checked,anonymous:$('batchGrex').checked});
+  clearBatch();send('batch',{numbers,value:$('batchFill').checked,anonymous:$('batchGrex').checked});
 };
 $('prefs').onclick=()=>$('settingsModal').showModal();
 $('showManual').onclick=()=>{preferManual=true;render();$('body').focus()};
@@ -319,7 +332,8 @@ function receive(e){
   if(m.type==='state'){
     const changed=state.reviewRevision!==undefined&&state.reviewRevision!==m.reviewRevision;
     if(changed){
-      for(const id of ['batchModal','reviewModal','fillModal','historyModal'])if($(id).open)$(id).close();
+      clearBatch();
+      for(const id of ['reviewModal','fillModal','historyModal'])if($(id).open)$(id).close();
       $('editor').removeAttribute('data-key');
       state=m;
       setQuestion();

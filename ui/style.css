@@ -406,6 +406,11 @@ button:not(:disabled):active{background-color:var(--active)}
 .split #workspace{padding-top:8px}
 .split #tabs{border:none;background:var(--subtle);padding:4px;border-radius:15px}
 .split #tabs button[aria-pressed=true]{background:var(--sheet);color:var(--primary)}
+#batchReady{min-width:0}
+#batchReady .option{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-top:1px solid var(--rule)}
+#batchPrivacy{display:block;color:var(--secondary);margin-top:8px;line-height:1.45}
+#batchCount{font-weight:550;padding:12px 0;color:var(--secondary)}
+#rescanBatch{width:100%;justify-content:center}
 #editor{margin-top:12px}
 #editor summary{padding:12px 0;cursor:pointer;color:var(--secondary);font-weight:550}
 #editor[open] summary{margin-bottom:4px}

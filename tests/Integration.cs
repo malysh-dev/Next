@@ -264,18 +264,21 @@ namespace Cdz {
       inTest=true;split=true;Arrange();
       test.CoreWebView2.Navigate("https://uchebnik.mos.ru/exam/fixture");
       for(int i=0;i<30&&(!OnExam()||!await Loaded());i++)await Task.Delay(100);
-      await WaitJs("$('batchModal').open&&!state.working","open test collects automatically",12);
+      await WaitJs("!$('batchReady').hidden&&!state.working","open test collects automatically",12);
       Expect(collected.Count==2&&collected[0].number==1&&collected[1].number==2,"batch skips graphics and existing answers");
       Expect((await PagerRead()).current==1,"restored starting number");
       Expect(!data.drafts.Any(),"collect is preview only");
+      Expect(await Js("!document.querySelector('dialog[open]')&&!$('batchOptions').open&&$('sendBatch').offsetWidth>0&&!$('sendBatch').disabled&&$('collect').hidden")=="true","inline action without modal or expanded question list");
       await SavePreview("batch");
+      await Js("$('batchCount').click()");
       await Js("window.normalCopy=copy;window.copiedTest='';copy=async text=>{window.copiedTest=text;return true};$('questions').querySelectorAll('input')[1].click();$('copyBatch').click()");
-      Expect(await Js("window.copiedTest.includes('ЗАДАНИЕ 1') && window.copiedTest.includes('2. 4') && !window.copiedTest.includes('ЗАДАНИЕ 2') && !window.copiedTest.includes('mos.ru') && $('batchModal').open")=="true"&&data.drafts.Count==0,"copy only checked questions, no submission or screen change");
+      Expect(await Js("window.copiedTest.includes('ЗАДАНИЕ 1') && window.copiedTest.includes('2. 4') && !window.copiedTest.includes('ЗАДАНИЕ 2') && !window.copiedTest.includes('mos.ru') && !$('batchReady').hidden")=="true"&&data.drafts.Count==0,"copy only checked questions, no submission or screen change");
       await Js("copy=window.normalCopy;$('questions').querySelector('input').click()");
       Expect(await Js("$('copyBatch').disabled && $('sendBatch').disabled")=="true","empty preview disables both buttons");
-      await ui.CoreWebView2.ExecuteScriptAsync("document.getElementById('batchModal').close()");
       data.cooldown=DateTime.UtcNow.AddHours(4);
-      await SubmitBatch(new int[]{2});
+      await Js("$('questions').querySelectorAll('input')[1].click();$('batchGrex').click();$('batchFill').click();$('sendBatch').click()");
+      await WaitJs("$('batchReady').hidden&&state.drafts.length===1","inline action submits only checked questions");
+      await Js("$('batchGrex').click();$('batchFill').click()");
       Expect(data.drafts.Count==1&&data.drafts[0].pending&&data.drafts[0].question.number==2,"only approved questions queued");
       Expect(Data.Load().drafts[0].pending,"queue survives restart");
       data.drafts.Clear();data.cooldown=DateTime.MinValue;
@@ -305,7 +308,7 @@ namespace Cdz {
       await ReadQuestion();Expect(sourceStamp=="","never overwrite answer");
       await test.CoreWebView2.ExecuteScriptAsync("resetTest()");
       await Collect();
-      await Js("$('batchModal').close()");
+      await Js("clearBatch()");
       data.cooldown=DateTime.UtcNow.AddMinutes(1);data.drafts.Clear();
       await SubmitBatch(new int[]{1,2});
       foreach(var row in data.drafts){
@@ -353,7 +356,7 @@ namespace Cdz {
       Expect(Math.Abs(test.ZoomFactor-originalZoom)<0.001,"restore test zoom after compact layout");
       Expect(await test.CoreWebView2.ExecuteScriptAsync("saved[1]==='4'&&saved[2]==='4'&&!early&&last===1&&document.title!=='123'")=="true","save without a counter before navigating, never finish the test");
       await test.CoreWebView2.ExecuteScriptAsync("resetTest()");
-      await Collect();await Js("$('batchModal').close()");
+      await Collect();await Js("clearBatch()");
       int guestCount=0;
       askAnonymous=(model,questions,ct)=>{
         guestCount+=questions.Count;
@@ -391,12 +394,12 @@ namespace Cdz {
       Send();await Task.Delay(150);
       Expect(await Js("!current&&$('batchSummary').hidden")=="true","refresh does not restore stale results");
       await test.CoreWebView2.ExecuteScriptAsync("pick(1)");
-      await WaitJs("$('batchModal').open&&!state.working","second test collects after delayed start",12);
+      await WaitJs("!$('batchReady').hidden&&!state.working","second test collects after delayed start",12);
       Expect(await test.CoreWebView2.ExecuteScriptAsync("clicks===beforeFailure+1&&last===1")=="true"&&data.drafts.Count==historyCount,"automatic collection never submits or solves");
-      await Js("$('batchModal').close()");
+      await Js("clearBatch()");
       await test.CoreWebView2.ExecuteScriptAsync("pick(2);history.pushState(null,'','#question2')");
       await Task.Delay(900);
-      Expect(!working&&await Js("!$('batchModal').open")=="true","no repeated preview after question change");
+      Expect(!working&&await Js("$('batchReady').hidden")=="true","no repeated preview after question change");
       Console.WriteLine("PASS "+passed);Close();
 #endif
     }

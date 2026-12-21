@@ -137,6 +137,17 @@
   <button id="checkLogin" class="primary">Проверить дневник</button>
   <button id="showManual" class="plain">Ввести вопрос вручную</button>
 </div>
+<section id="batchReady" hidden>
+<button id="sendBatch" class="primary">Решить и заполнить</button>
+<small id="batchPrivacy"></small>
+<details id="batchOptions"><summary id="batchCount"></summary>
+<label class="option"><span>GrexLabs · Gemma без ключа<small>Получит текст и варианты нерешённых вопросов. При сбое повторит запросы, пока тест открыт.</small></span><input id="batchGrex" type="checkbox" checked></label>
+<label class="option"><span>Заполнить тест сразу<small>Next нажмёт «Ответить» для каждого номера, в том числе для ответов из истории и от одной модели. Изменить их может быть нельзя.</small></span><input id="batchFill" type="checkbox" checked></label>
+<div id="questions"></div>
+<button id="copyBatch" class="plain"><svg aria-hidden="true"><use href="#copy"/></svg><span role="status">Скопировать выбранные</span></button>
+<button id="rescanBatch" class="plain">Собрать заново</button>
+</details>
+</section>
 <button id="collect" class="primary" hidden>Разобрать тест</button>
 <button id="lastReview" class="sheet" hidden><svg aria-hidden="true"><use href="#list"/></svg><span>Последний разбор<small id="lastReviewLabel"></small></span><svg aria-hidden="true"><use href="#arrow"/></svg></button>
 <div id="batchSummary" hidden></div>
@@ -444,13 +455,7 @@
   <div id="reviewAnswers"></div>
   <button class="plain" id="copyReview"><svg aria-hidden="true"><use href="#copy"/></svg>Скопировать ответы</button>
 </dialog>
-<dialog id="batchModal"><div class="top"><h2>Вопросы теста</h2><button data-dismiss class="square" aria-label="Закрыть"><svg><use href="#x"/></svg></button></div>
-<p id="batchCount"></p><div id="questions"></div>
-<p id="batchPrivacy">Проверьте текст и снимите отметки с лишнего. В OpenCode уйдут только выбранные условия и варианты ответа.</p>
-<label class="option"><span>GrexLabs · Gemma без ключа<small>Получит текст и варианты нерешённых вопросов. При сбое повторит запросы, пока тест открыт.</small></span><input id="batchGrex" type="checkbox" checked></label>
-<label class="option"><span>Заполнить тест сразу<small>Next нажмёт «Ответить» для каждого номера, в том числе для ответов из истории и от одной модели. Изменить их может быть нельзя.</small></span><input id="batchFill" type="checkbox" checked></label>
-<button id="sendBatch" class="primary">Решить и сверить</button>
-<button id="copyBatch" class="plain"><svg aria-hidden="true"><use href="#copy"/></svg><span role="status">Скопировать выбранные</span></button></dialog>
+
 <dialog id="confirm"><h2 id="confirmHeading"></h2><p id="questionText"></p><form method="dialog" class="tools"><button value="cancel" class="outline" autofocus>Отмена</button><button value="ok" id="yes" class="primary"></button></form></dialog>
 <dialog id="fillModal">
   <div class="top"><h2>Подставить ответы</h2><button data-dismiss class="square" aria-label="Закрыть"><svg><use href="#x"/></svg></button></div>

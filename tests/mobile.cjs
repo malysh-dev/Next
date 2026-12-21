@@ -184,7 +184,11 @@ async function main(){
   await action('solve',{question:{...q,body:'Сайт https://example.invalid'}});
   check(asks.length===before,'no URLs sent');
   port({type:'site',page:'mock',host:'uchebnik.mos.ru',inTest:true,exam:true});
-  await action('collect');
+  for(let i=0;i<50&&(!get('preview')||state().working);i++)await new Promise(resolve=>setTimeout(resolve,80));
+  check(!!get('preview')&&!writes,'opening exam automatically previews without submitting');
+  port({type:'site',page:'mock',host:'uchebnik.mos.ru',inTest:true,exam:true});
+  await new Promise(resolve=>setTimeout(resolve,700));
+  check(!state().working&&events.filter(m=>m.type==='preview').length===1,'same page never repeats preview');
   check(get('preview').questions.length===2&&questionIndex===1&&asks.length===before,'preview reads only, returns to start');
   await action('batch',{numbers:[1,2]});
   const firstBatch=asks.length;

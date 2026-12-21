@@ -525,13 +525,33 @@
     }
     dataError('changed');
   }
-  async function batch(op,m){
+  let openedExam='',foreground=true;
+  async function watchExam(page,revision){
+    for(let i=0;i<180;i++){
+      await wait(i<12?400:1500);
+      if(page!==exam||revision!==info.reviewRevision||openedExam===page)return;
+      if(!loaded||!foreground||busy())continue;
+      try{
+        const pager=await call('numbers',{page});
+        if(page!==exam||revision!==info.reviewRevision||openedExam===page)return;
+        if(!foreground||busy()||!pager.current||pager.total<2||pager.total>25)continue;
+        if(pager.started)return;
+        await batch('collect',{automatic:true},pager);
+        return;
+      }catch{if(openedExam===page)return}
+    }
+  }
+  async function batch(op,m,readyPager){
     if(busy()||!exam)return;
-    const page=exam,pager=await call('numbers',{page});
+    const page=exam,revision=info.reviewRevision;
+    if(op==='collect')openedExam=page;
+    const pager=readyPager||await call('numbers',{page});
+    if(page!==exam||revision!==info.reviewRevision||busy())return;
     if(!pager.current||pager.total<2||pager.total>25){say('МЭШ не показывает доступный список номеров.');return}
     const rows=op==='collect'?[]:op==='find'?cfg.drafts.filter(d=>d.key===m.id):cfg.drafts.filter(d=>d.group&&d.group===m.id&&m.numbers.includes(d.question.number));
     if(op==='fillBatch'&&(!rows.length||rows.length!==m.numbers.length||rows.some(d=>!samePage(d.question)||!batchAnswer(d))))dataError('changed');
     if(op==='find'&&(rows.length!==1||!samePage(rows[0].question)))dataError('changed');
+    if(m.automatic)post('reviewExam',{page});
     const s=begin('Читаем номера…'),questions=[];
     let completed=false;
     let done=0;
@@ -567,6 +587,7 @@
       }
       if(op==='collect'){
         if(!questions.length){say('Нет доступных пустых вопросов без рисунков.');return}
+        if(revision!==info.reviewRevision||page!==exam)return;
         preview={page,questions,total:pager.total};
         emit('preview',preview);
       }else say('МЭШ приняла '+done+' из '+rows.length+'.');
@@ -781,11 +802,12 @@
   host.addEventListener('message',({data:m})=>{
     if(m.type==='reply'){callbacks.get(m.ticket)?.(m);callbacks.delete(m.ticket);return}
     if(m.type==='site'){
-      if(m.page!==exam){guestPlan=null;stampNow='';preview=null;info.lastDraft='';info.reviewRevision++}
+      if(m.page!==exam){guestPlan=null;stampNow='';preview=null;info.lastDraft='';info.reviewRevision++;if(m.page)watchExam(m.page,info.reviewRevision)}
       exam=m.page;info.host=m.host;info.inTest=m.inTest;info.openTab=m.exam;info.examPage=!!exam;
       if(loaded)render();return;
     }
     if(m.type==='visibility'){
+      foreground=m.foreground!==false;
       awake=info.visible=!!m.visible;
       if(awake)periodic();
       else post('updateIdle',{value:!!(loaded&&!busy()&&!info.openTab&&!info.host&&window.cdzSafeToUpdate?.())});

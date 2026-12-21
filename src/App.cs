@@ -253,6 +253,7 @@ namespace Cdz {
       if(page!=reviewPage){
         reviewPage=page;reviewRevision++;
         lastDraft="";sourceStamp="";guestGroup="";collectedPage="";collected.Clear();
+        if(page!="")WatchExam(page,reviewRevision);
       }
       displayedHour=MoscowHour;
       displayedPause=PauseStatus;

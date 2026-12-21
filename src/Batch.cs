@@ -7,7 +7,7 @@ using System.Collections.Generic;
 
 namespace Cdz {
   public class ExamLayout {public int width;}
-  public class Pager {public int total,current;}
+  public class Pager {public int total,current;public bool started;}
   public partial class Desk {
     List<Question> collected=new List<Question>();
     string collectedPage="";
@@ -52,9 +52,27 @@ namespace Cdz {
       }
       return null;
     }
+    string openedExam="";
+    async void WatchExam(string page,int revision){
+      try{
+        // МЭШ сначала показывает правила. Ждём, пока пользователь сам начнёт тест.
+        for(int i=0;i<180&&!closed&&revision==reviewRevision&&openedExam!=page;i++){
+          await Task.Delay(i<12?400:1500,lifetime.Token);
+          if(closed||revision!=reviewRevision||openedExam==page||page!=ExamKey())return;
+          if(working||scanning||!Visible||focusReview)continue;
+          var pager=await PagerRead();
+          if(closed||revision!=reviewRevision||openedExam==page||page!=ExamKey())return;
+          if(working||pager.current<1||pager.total<2||pager.total>25)continue;
+          if(pager.started)return;
+          await Collect();
+          return;
+        }
+      }catch(OperationCanceledException){}
+       catch(Exception){if(!closed&&revision==reviewRevision)Toast("Не удалось прочитать тест автоматически. Нажмите «Разобрать тест».");}
+    }
     async Task Collect(){
       if(working||!OnExam())return;
-      collected.Clear();collectedPage=ExamKey();
+      collected.Clear();collectedPage=openedExam=ExamKey();
       sourceStamp="";working=true;waitText="Ищем номера вопросов…";Send();
       job=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
       var cancel=job.Token;

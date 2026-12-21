@@ -64,7 +64,7 @@ public final class MainActivity extends Activity {
     void reply(int ticket,Object value){send(object("type","reply","ticket",ticket,"result",value));}
     void fail(int ticket,String code){send(object("type","reply","ticket",ticket,"problem",code));}
     void toast(String message){send(object("type","toast","content",message));}
-    void visible(){send(object("type","visibility","visible",foreground&&!showing()));}
+    void visible(){send(object("type","visibility","foreground",foreground,"visible",foreground&&!showing()));}
     void requestDate(){
         if(near&&initialData&&!stopped){near=false;send(object("type","nearest"));}
     }
@@ -420,6 +420,9 @@ public final class MainActivity extends Activity {
                 if(diary==null)diary=online(false);
                 showSite(diary);
                 if(!text.equals(diary.getUrl()))diary.loadUrl(text);
+                break;
+            case "reviewExam":
+                if(foreground&&isExam()&&Uri.parse(current.getUrl()).getPath().equals(a.optString("page")))showDesk();
                 break;
             case "tab":showSite(a.optBoolean("value")&&exam!=null?exam:diary);break;
             case "read":case "numbers":examRead(t,a,op.equals("numbers"));break;

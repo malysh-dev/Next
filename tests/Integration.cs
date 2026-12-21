@@ -264,7 +264,7 @@ namespace Cdz {
       inTest=true;split=true;Arrange();
       test.CoreWebView2.Navigate("https://uchebnik.mos.ru/exam/fixture");
       for(int i=0;i<30&&(!OnExam()||!await Loaded());i++)await Task.Delay(100);
-      await Collect();
+      await WaitJs("$('batchModal').open&&!state.working","open test collects automatically",12);
       Expect(collected.Count==2&&collected[0].number==1&&collected[1].number==2,"batch skips graphics and existing answers");
       Expect((await PagerRead()).current==1,"restored starting number");
       Expect(!data.drafts.Any(),"collect is preview only");
@@ -390,6 +390,13 @@ namespace Cdz {
       Expect(lastDraft==""&&collectedPage==""&&data.drafts.Count==historyCount,"new exam invalidates preview without deleting history");
       Send();await Task.Delay(150);
       Expect(await Js("!current&&$('batchSummary').hidden")=="true","refresh does not restore stale results");
+      await test.CoreWebView2.ExecuteScriptAsync("pick(1)");
+      await WaitJs("$('batchModal').open&&!state.working","second test collects after delayed start",12);
+      Expect(await test.CoreWebView2.ExecuteScriptAsync("clicks===beforeFailure+1&&last===1")=="true"&&data.drafts.Count==historyCount,"automatic collection never submits or solves");
+      await Js("$('batchModal').close()");
+      await test.CoreWebView2.ExecuteScriptAsync("pick(2);history.pushState(null,'','#question2')");
+      await Task.Delay(900);
+      Expect(!working&&await Js("!$('batchModal').open")=="true","no repeated preview after question change");
       Console.WriteLine("PASS "+passed);Close();
 #endif
     }

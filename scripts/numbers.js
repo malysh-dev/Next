@@ -22,5 +22,9 @@
     if(!target||target.disabled||target.getAttribute('aria-disabled')==='true'||target.closest('a,form'))return no;
     if(current!==request.to)target.click();
   }
-  return {current,total:best.length};
+  // Не уходим с вопроса, если ученик уже начал вводить ответ.
+  const started=/вы не сохранили ответ|просматриваете прохождение|тест пройден|Мои ответы|Ваш ответ (?:не)?верн/i.test(text)||
+    [...document.querySelectorAll('input:checked,input[type=text],input[type=number],input:not([type]),textarea')]
+      .some(e=>visible(e)&&(e.checked||e.value.trim()));
+  return {current,total:best.length,started};
 })(/*REQUEST*/null)

@@ -28,6 +28,11 @@ namespace Cdz {
       ui.CoreWebView2.PostWebMessageAsJson(Data.Pack(new {type="question",question=draft.question,draft=draft.key}));
     }
     static string DraftKey(Question q){return Data.Key(q.body+"\n"+Data.Pack(q.options)+"\n"+q.mode+"\n"+q.image);}
+    // Очередь не занимает места в истории завершённых запросов.
+    void TrimHistory(){
+      int completed=0;
+      data.drafts.RemoveAll(d=>!d.pending&&++completed>28);
+    }
     async Task Solve(Question q){
       if(working||closed||q==null||q.mode=="written"||!RequireAI())return;
       Models.Validate(q);
@@ -38,15 +43,10 @@ namespace Cdz {
         draft.question.stamp=q.stamp;lastDraft=draft.key;
         ShowDraft(draft.key);Send();Toast("Этот вопрос уже есть в истории.");return;
       }
-      if(data.drafts.Count>=28){
-        int pos=data.drafts.FindLastIndex(d=>!d.pending);
-        if(pos<0){Toast("Очередь заполнена. Удалите ненужный вопрос.");return;}
-        data.drafts.RemoveAt(pos);
-      }
       var name=(q.body??"").Trim().Replace("\n"," ");
       if(name.Length>68)name=name.Substring(0,66)+"…";
       draft=new Draft{key=key,question=q,created=Data.Now,label=name.Length==0?"Снимок задания":name,pending=true};
-      data.drafts.Insert(0,draft);lastDraft=key;Save();
+      data.drafts.Insert(0,draft);TrimHistory();lastDraft=key;Save();
       if(NextAI>DateTime.UtcNow){Send();Toast("Вопрос сохранён до следующей проверки лимита.");return;}
       await RunDraft(draft);
     }

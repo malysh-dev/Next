@@ -239,6 +239,14 @@ async function main(){
   backupIssue='limit';
   await action('solve',{question:{...q,body:'Ещё один пример'}});
   check(state().retry&&state().ai.zaiRetry&&stored.zaiCooldown>TestClock.now()+13*60000&&stored.zaiCooldown<=TestClock.now()+15*60000,'independent limit on both providers');
+  for(let i=0;i<28;i++)await action('solve',{question:{...q,body:'Пример сложения '+i}});
+  const pendingBefore=state().drafts.filter(d=>d.pending).length;
+  check(pendingBefore>=28,'single questions stay queued beyond history limit');
+  port({type:'site',page:'overflow',host:'uchebnik.mos.ru',inTest:true,exam:true});
+  secondQuestion='Новый пример из теста';
+  await action('collect');await action('batch',{numbers:[2]});
+  check(state().drafts.filter(d=>d.pending).length===pendingBefore+1&&state().drafts[0].number===2,'new batch accepted with full pending queue');
+  port({type:'site',page:'',host:'school.mos.ru',inTest:false,exam:false});
   backupIssue='';willLimit=false;clockOffset+=7*3600000;
   for (const reason of ['price','auth','invalid']){
     const start=asks.length;primaryIssue=reason;

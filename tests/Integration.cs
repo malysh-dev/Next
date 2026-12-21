@@ -276,7 +276,11 @@ namespace Cdz {
       await Js("copy=window.normalCopy;$('questions').querySelector('input').click()");
       Expect(await Js("$('copyBatch').disabled && $('sendBatch').disabled")=="true","empty preview disables both buttons");
       data.cooldown=DateTime.UtcNow.AddHours(4);
+      collectedPage="";
       await Js("$('questions').querySelectorAll('input')[1].click();$('batchGrex').click();$('batchFill').click();$('sendBatch').click()");
+      await WaitJs("!$('batchReady').hidden&&!$('sendBatch').disabled&&$('questions').querySelector('input:checked').value==='2'","rejected batch keeps launch button and selection");
+      collectedPage=ExamKey();
+      await Js("$('sendBatch').click()");
       await WaitJs("$('batchReady').hidden&&state.drafts.length===1","inline action submits only checked questions");
       await Js("$('batchGrex').click();$('batchFill').click()");
       Expect(data.drafts.Count==1&&data.drafts[0].pending&&data.drafts[0].question.number==2,"only approved questions queued");
@@ -400,6 +404,18 @@ namespace Cdz {
       await test.CoreWebView2.ExecuteScriptAsync("pick(2);history.pushState(null,'','#question2')");
       await Task.Delay(900);
       Expect(!working&&await Js("$('batchReady').hidden")=="true","no repeated preview after question change");
+      data.drafts.Clear();
+      for(int i=1;i<=28;i++)data.drafts.Add(new Draft{key="queued"+i,pending=true,question=new Question{body="Ранний вопрос "+i}});
+      collected.Clear();collectedPage=ExamKey();
+      for(int i=1;i<=12;i++)collected.Add(new Question{number=i,body="Тестовый пример "+i+" плюс два"});
+      data.cooldown=DateTime.UtcNow.AddHours(1);
+      await SubmitBatch(Enumerable.Range(1,12).ToArray());
+      Expect(data.drafts.Count==40&&data.drafts.Take(12).All(d=>d.group==data.drafts[0].group&&d.pending)&&Data.Load().drafts.Count==40,"12 new questions with 28 pending survive reload");
+      await Solve(new Question{body="Дополнительный вопрос про сложение"});
+      Expect(data.drafts.Count==41&&data.drafts.All(d=>d.pending),"single question also bypasses completed history limit");
+      foreach(var row in data.drafts.Skip(1))row.pending=false;
+      TrimHistory();
+      Expect(data.drafts.Count==29&&data.drafts[0].pending,"keep pending and 28 latest completed");
       Console.WriteLine("PASS "+passed);Close();
 #endif
     }

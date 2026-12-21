@@ -212,8 +212,6 @@ namespace Cdz {
       var selectedQs=collected.Where(q=>numbers.Contains(q.number)).GroupBy(DraftKey).Select(g=>g.First()).ToList();
       if(selectedQs.Count==0)return;
       foreach(var q in selectedQs)Models.Validate(q);
-      var newKeys=new HashSet<string>(selectedQs.Select(DraftKey));
-      if(data.drafts.Count(d=>d.pending&&!newKeys.Contains(d.key))+newKeys.Count>28){Toast("Недостаточно места в очереди. Снимите часть отметок.");return;}
       string group=Guid.NewGuid().ToString("N");
       var rows=new List<Draft>();
       foreach(var q in selectedQs) {
@@ -231,8 +229,8 @@ namespace Cdz {
         d.question=q;d.group=group;rows.Add(d);
       }
       collected.Clear();
-      while(data.drafts.Count+rows.Count>28)data.drafts.RemoveAt(data.drafts.FindLastIndex(d=>!d.pending));
-      data.drafts.InsertRange(0,rows);
+      data.drafts.InsertRange(0,rows);TrimHistory();
+      Post(new {type="batchAccepted"});
       var jobs=rows.Where(d=>d.pending).ToList();
       lastDraft=rows[0].key;Save();ShowDraft(lastDraft);Send();
       var page=collectedPage;

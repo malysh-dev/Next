@@ -423,11 +423,11 @@
       rows.push({key:id,group,label:lib.clean(q.body).slice(0,92)||'Снимок',created:dateText(),question:q,answers,pending:!answers.length});
     }
     if(!rows.length)return;
-    const prior=cfg.drafts.filter(d=>!rows.some(x=>x.key===d.key));
-    if(prior.filter(d=>d.pending).length+rows.length>28){say('Очередь заполнена. Удалите ненужные вопросы.');return}
-    while(prior.length+rows.length>28){const d=prior.slice().reverse().find(x=>!x.pending);prior.splice(prior.indexOf(d),1)}
+    let completed=rows.filter(d=>!d.pending).length;
+    const prior=cfg.drafts.filter(d=>!rows.some(x=>x.key===d.key)&&(d.pending||++completed<=28));
     if(JSON.stringify([...rows,...prior]).length>12000000){say('Удалите ненужные вопросы со снимками из истории.');return}
     cfg.drafts=[...rows,...prior];info.lastDraft=rows[0].key;
+    if(action)emit('batchAccepted');
     draft(rows[0]);render(true);
     const jobs=rows.filter(d=>d.pending);
     if(jobs.length&&enabled()&&!retry()&&await run(jobs,true)===false)return;
@@ -762,11 +762,13 @@
         try{await fill(d);say('МЭШ приняла ответ.')}finally{finish()}
         return;
       case 'batch':{
-        guestPlan=null;
-        if(!preview||preview.page!==exam)dataError('changed');
-        const list=preview.questions.filter(q=>m.numbers.includes(q.number));
-        if(!list.length||list.length!==m.numbers.length)dataError('changed');
-        await solve(list,m);return;
+        try{
+          guestPlan=null;
+          if(!preview||preview.page!==exam)dataError('changed');
+          const list=preview.questions.filter(q=>m.numbers.includes(q.number));
+          if(!list.length||list.length!==m.numbers.length)dataError('changed');
+          await solve(list,m);return;
+        }finally{emit('batchFinished')}
       }
       case 'draft':draft(d);return;
       case 'cancel':guestPlan=null;render();if(info.working){session++;post('cancel')}return;

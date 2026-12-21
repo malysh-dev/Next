@@ -230,7 +230,9 @@ $('copyQuestion').onclick=()=>copy([$('body').value,...options.map((v,i)=>(i+1)+
 $('clear').onclick=()=>setQuestion();
 $('solve').onclick=()=>send('solve',{question:{body:$('body').value,options,mode,image,stamp}});
 $('historyBtn').onclick=()=>{history();$('historyModal').showModal()};
+let submittingBatch=false;
 function clearBatch(){
+  submittingBatch=false;
   $('batchReady').hidden=true;
   $('batchOptions').open=false;
   $('questions').replaceChildren();
@@ -244,7 +246,7 @@ function batchLabel(){
   const services=needsConnection()?[]:[state.ai?.provider==='zai'?'Z.ai':state.ai?.backup&&!state.ai?.zaiRejected?'OpenCode / Z.ai':'OpenCode'];
   if(reserve)services.push('GrexLabs');
   $('batchPrivacy').textContent=services.length?services.join(' · ')+($('batchFill').checked?' · Ответы будут отправлены в МЭШ.':''):'Для решения нужен ИИ.';
-  $('sendBatch').disabled=state.working||!$('questions').querySelector('input:checked');
+  $('sendBatch').disabled=submittingBatch||state.working||!$('questions').querySelector('input:checked');
   $('rescanBatch').disabled=state.working;
 }
 $('batchGrex').onchange=$('batchFill').onchange=batchLabel;
@@ -295,7 +297,9 @@ function previewFill(key,group){
 $('sendBatch').onclick=()=>{
   if(needsConnection()&&!$('batchGrex').checked){studio.openSettings('ai');return}
   const numbers=[...$('questions').querySelectorAll('input:checked')].map(e=>Number(e.value));
-  clearBatch();send('batch',{numbers,value:$('batchFill').checked,anonymous:$('batchGrex').checked});
+  if(submittingBatch||!numbers.length||state.working)return;
+  submittingBatch=true;batchLabel();
+  send('batch',{numbers,value:$('batchFill').checked,anonymous:$('batchGrex').checked});
 };
 $('prefs').onclick=()=>$('settingsModal').showModal();
 $('showManual').onclick=()=>{preferManual=true;render();$('body').focus()};
@@ -313,6 +317,8 @@ function receive(e){
   if(m.type==='toast')toast(m.content);
   if(m.type==='question'){setQuestion(m.question,m.draft);if(!state.split)view('workspace')}
   if(m.type==='preview')previewBatch(m);
+  if(m.type==='batchAccepted'){clearBatch();result()}
+  if(m.type==='batchFinished'&&submittingBatch){submittingBatch=false;batchLabel()}
   if(m.type==='work')updateWork(m);
   if(m.type==='shelfResult')shelf.reply(m);
   if(m.type==='diagram'){

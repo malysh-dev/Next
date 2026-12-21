@@ -333,7 +333,10 @@ namespace Cdz {
           case "read":await ReadQuestion();break;
           case "collect":await Collect();break;
           case "retryGuest":await RetryGuest(msg.id,msg.value);break;
-          case "batch":await SubmitBatch(msg.numbers,msg.value,msg.anonymous);break;
+          case "batch":
+            try{await SubmitBatch(msg.numbers,msg.value,msg.anonymous);}
+            finally{Post(new {type="batchFinished"});}
+            break;
           case "fillBatch":await FillBatch(msg.id,msg.numbers);break;
           case "find":await FindQuestion(msg.id);break;
           case "solve":await Solve(msg.question);break;

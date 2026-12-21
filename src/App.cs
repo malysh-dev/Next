@@ -265,7 +265,11 @@ namespace Cdz {
           case "savePackage":SavePackage(msg);break;
           case "loadPackage":LoadPackage(msg);break;
           case "saveMemo":case "getMemo":Memo(msg);break;
-          case "aiProvider":case "aiMode":case "aiKey":case "forgetKey":case "zaiKey":case "forgetZai":case "zaiBackup":ConnectionOption(msg);break;
+          case "aiProvider":case "aiMode":case "aiKey":case "forgetKey":case "zaiKey":case "forgetZai":case "zaiBackup":
+            ConnectionOption(msg);
+            if((msg.action=="zaiKey"||msg.action=="zaiBackup")&&UsingZai&&data.hourly&&!scanning)
+              await RetryOne();
+            break;
           case "openZai":System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://z.ai/manage-apikey/apikey-list"){UseShellExecute=true});break;
           case "checkAI":await TestConnection();break;
           case "checkZai":await TestConnection(true);break;
@@ -294,7 +298,7 @@ namespace Cdz {
           case "draft":ShowDraft(msg.id);break;
           case "remove":if(!working){data.drafts.RemoveAll(d=>d.key==msg.id);Save();lastDraft="";Send();}break;
           case "cancel":if(job!=null)job.Cancel();break;
-          case "retry":if(!working&&RequireAI()){var d=data.drafts.Find(x=>x.key==msg.id);if(d!=null)await RunDraft(d);}break;
+          case "retry":if(!working&&RequireAI()){var d=data.drafts.Find(x=>x.key==msg.id);if(d!=null)await RunGroup(PendingGroup(d));}break;
         }
       }catch(OperationCanceledException){}catch(InvalidDataException ex){Toast(ex.Message);}catch(Exception){Toast("Операция не завершена. Проверьте открытую вкладку и повторите.");}
     }

@@ -1,4 +1,4 @@
-param([switch]$Catalog)
+param([switch]$Catalog,[switch]$ReserveOnly)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 & .\tests\updates.ps1
@@ -12,5 +12,7 @@ if($Catalog){& .\.tools\Checks.exe --catalog}else{& .\.tools\Checks.exe}
 if($LASTEXITCODE){throw 'Unit tests failed'}
 & $compiler @flags /d:TESTS /r:System.Windows.Forms.dll /r:artifacts\test\Microsoft.Web.WebView2.Core.dll /r:artifacts\test\Microsoft.Web.WebView2.WinForms.dll /out:artifacts\test\Integration.exe src\*.cs tests\Integration.cs tests\Studio.cs
 if($LASTEXITCODE){throw 'WebView tests compilation failed'}
-& .\artifacts\test\Integration.exe --background
+$integrationArgs=@('--background')
+if($ReserveOnly){$integrationArgs+='--reserve-only'}
+& .\artifacts\test\Integration.exe @integrationArgs
 if($LASTEXITCODE){throw 'Integration tests failed'}

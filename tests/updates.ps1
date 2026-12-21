@@ -14,7 +14,7 @@ if($RunnerInstall){
 }else{
     $file=[IO.File]::Open($exe,[IO.FileMode]::CreateNew)
     try{$file.SetLength(10MB)}finally{$file.Dispose()}
-    $version='3.3.2'
+    $version='3.3.3'
 }
 $bytes=(Get-Item -LiteralPath $exe).Length
 $hash=(Get-FileHash -LiteralPath $exe).Hash.ToLowerInvariant()

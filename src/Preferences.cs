@@ -64,7 +64,10 @@ namespace Cdz {
         data.zaiBackup=m.value&&Models.KeyValid(data.zaiKey);
       }else if(m.action=="zaiKey"&&data.provider!="disabled"){
         if(!Models.KeyValid(m.text)||m.text==data.apiKey){Toast("Введите отдельный ключ Z.ai.");return;}
-        data.zaiKey=m.text;Toast("Ключ Z.ai сохранён на устройстве.");
+        bool connectReserve=m.value&&!Models.KeyValid(data.zaiKey)&&(data.provider=="free"||data.provider=="key");
+        data.zaiKey=m.text;
+        if(connectReserve)data.zaiBackup=true;
+        Toast(connectReserve?"Резерв Z.ai включён.":"Ключ Z.ai сохранён на устройстве.");
       }else if(m.action=="forgetZai"){
         data.zaiKey="";data.zaiBackup=false;
         if(data.provider=="zai")data.provider="disabled";

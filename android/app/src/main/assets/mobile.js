@@ -326,10 +326,11 @@
       finish();
     }
   }
+  const pendingGroup=d=>d.group?cfg.drafts.filter(row=>row===d||row.pending&&row.group===d.group):[d];
   async function pump(){
     if(!awake||!loaded||busy()||!cfg.shelf.configured||!enabled()||retry()||fixture)return;
     const queued=cfg.drafts.find(d=>d.pending);
-    if(queued&&cfg.hourly)return run(queued.group?cfg.drafts.filter(d=>d.pending&&d.group===queued.group):[queued],true);
+    if(queued&&cfg.hourly)return run(pendingGroup(queued),true);
     const next=cfg.notes.filter(n=>!n.done&&n.due>=today()&&((n.state==='new'||n.state==='waiting')&&cfg.prepare&&!n.manual&&!n.stale&&info.connected||n.state==='waiting'&&n.requested))
       .sort((a,b)=>Number(a.due===today()&&hour()>=9)-Number(b.due===today()&&hour()>=9)||order(a,b))[0];
     if(next)await prepare(next);
@@ -587,20 +588,26 @@
           const field=zai?'hasZaiKey':'hasKey',name=zai?'Z.ai':'OpenCode';
           if(fixture||!forget&&(!/^[A-Za-z0-9._~-]{12,512}$/.test(text)||(zai?cfg.provider==='disabled':cfg.provider!=='key'))){say('Проверьте ключ '+name+'.');return}
           try{await call(zai?'zaiKey':'key',{text:forget?'':text})}catch{say('Не удалось изменить ключ '+name+'. Проверьте сервис и ключ.');return}
+          const connectReserve=zai&&!forget&&!!value&&!ai.hasZaiKey&&cfg.provider==='key';
           ai[field]=!forget;
+          if(connectReserve)cfg.backup=true;
           if(forget&&cfg.provider===(zai?'zai':'key'))cfg.provider='disabled';
           if(forget&&(zai||cfg.provider==='disabled'))cfg.backup=false;
-          say(forget?'Ключ удалён.':'Ключ сохранён на устройстве.');
+          say(forget?'Ключ удалён.':connectReserve?'Резерв Z.ai включён.':'Ключ сохранён на устройстве.');
         }
         if(!enabled())cfg.prepare=false;
-        ai.status='';ai.error=false;break;
+        ai.status='';ai.error=false;
+        if((m.action==='zaiKey'||m.action==='zaiBackup')&&viaZai()&&cfg.hourly){
+          render(true);return pump();
+        }
+        break;
       case 'openZai':if(!fixture)post('openZai');return;
       case 'checkZai':await checkAI(true);return;
       case 'checkAI':await checkAI();return;
       case 'prepare':cfg.prepare=!!value&&requireAI();render(true);return pump();
       case 'read':await oneQuestion();return;
       case 'solve':await solve([m.question]);return;
-      case 'retry':if(d&&requireAI())await run([d]);return;
+      case 'retry':if(d&&requireAI())await run(pendingGroup(d));return;
       case 'collect':case 'fillBatch':case 'find':await batch(m.action,m);return;
       case 'fill':await fill(d);say('Ответ подставлен. Проверьте его в МЭШ.');return;
       case 'batch':{

@@ -118,6 +118,13 @@ namespace Cdz {
       Expect(!Allowed("https://school.mos.ru.bad.test")&&!Allowed("https://user@mos.ru/")&&!Allowed("javascript:alert(1)"),"untrusted destination");
       ShowInTaskbar=false;Opacity=.01;Show();Arrange();Send();
       await CheckShelf();
+      if(Environment.GetCommandLineArgs().Contains("--reserve-only")){
+        pulse.Stop();
+        await Js("$('prefs').click();document.querySelector('[data-pref=ai]').click()");
+        await WaitJs("$('settingsModal').open&&state.ai.provider==='free'","open AI settings");
+        await CheckFallback();
+        Console.WriteLine("PASS "+passed);Close();return;
+      }
       await SavePreview("agenda");
       await CheckStudio();
       var info=await ui.CoreWebView2.ExecuteScriptAsync("({title:document.title,items:document.querySelectorAll('.task').length,status:document.querySelector('#notice')?.innerText,width:document.documentElement.scrollWidth})");

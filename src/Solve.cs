@@ -52,9 +52,11 @@ namespace Cdz {
     }
     async Task RetryOne(){
       var d=data.drafts.LastOrDefault(x=>x.pending);
-      if(d==null)return;
-      var group=String.IsNullOrEmpty(d.group)?new List<Draft>{d}:data.drafts.Where(row=>row.pending&&row.group==d.group).ToList();
-      await RunGroup(group,true);
+      if(d!=null)await RunGroup(PendingGroup(d),true);
+    }
+    List<Draft> PendingGroup(Draft d){
+      return String.IsNullOrEmpty(d.group)?new List<Draft>{d}:
+        data.drafts.Where(row=>row==d||row.pending&&row.group==d.group).ToList();
     }
     async Task RunDraft(Draft d,bool automatic=false){
       await RunGroup(new List<Draft>{d},automatic);

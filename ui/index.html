@@ -406,7 +406,7 @@
           <small>Для текста — GLM-4.7-Flash, для рисунков — GLM-4.6V-Flash. Нужен Standard API Key без подписки. Перед запросом проверяем цену в тарифе Z.ai.</small>
           <label>Ключ Z.ai<input id="zaiKey" type="password" maxlength="512" placeholder="Вставьте ключ" spellcheck="false" autocomplete="off"></label>
           <div class="tools"><button id="saveZai" class="outline">Сохранить ключ</button><button id="checkZai" class="outline">Проверить Z.ai</button></div>
-          <label class="option" id="reserveRow"><span>Резерв при сбое<small>Если OpenCode недоступен или достиг лимита, отправить условие и выбранное изображение в Z.ai. Резерв даёт один ответ без подстановки.</small></span><input id="zaiBackup" type="checkbox" role="switch"></label>
+          <label class="option" id="reserveRow"><span>Резерв при сбое<small>При сбое или лимите OpenCode нерешённые вопросы и их снимки сразу уйдут в Z.ai, если он доступен. Резерв даёт один ответ без подстановки.</small></span><input id="zaiBackup" type="checkbox" role="switch"></label>
         </section>
       </div>
       <button id="forgetZai" class="plain" hidden>Удалить ключ Z.ai</button>

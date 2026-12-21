@@ -365,6 +365,7 @@ const studio=(()=>{
     show('aiModeLabel',!zai);show('reserveRow',!zai);show('forgetZai',saved);
     show('checkZai',!zai&&saved);show('checkAI',!zai||saved);show('autoOption',!off);
     $('zaiTitle').textContent=zai?'Z.ai · GLM Flash':'Резерв · Z.ai';
+    $('saveZai').textContent=!zai&&!saved?'Подключить резерв':'Сохранить ключ';
     $('zaiBackup').checked=!!cfg.backup;$('zaiBackup').disabled=!saved||!!m.working;
     for(const [field,exists] of [['aiKey',hasKey],['zaiKey',saved]])$(field).placeholder=exists?'Сохранён · введите новый для замены':'Вставьте ключ';
     const tag=cfg.mode==='both'?'MiMo и Hy4':cfg.mode==='mimo'?'MiMo V2.6 Flash':'Hy4 Flash';
@@ -433,7 +434,9 @@ const studio=(()=>{
     $('saveZai').onclick=()=>{
       const key=$('zaiKey').value.trim();
       if(!/^[A-Za-z0-9._~-]{12,512}$/.test(key)){toast('Проверьте ключ Z.ai.');return}
-      send('zaiKey',{text:key});$('zaiKey').value='';
+      const cfg=state.ai;
+      const connectReserve=!cfg?.hasZaiKey&&(cfg?.provider==='free'||cfg?.provider==='key');
+      send('zaiKey',{text:key,value:connectReserve});$('zaiKey').value='';
     };
     $('openZai').onclick=()=>send('openZai');
     $('zaiBackup').onchange=e=>send('zaiBackup',{value:e.target.checked});

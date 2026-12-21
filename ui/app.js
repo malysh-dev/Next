@@ -98,7 +98,11 @@ function result(){
     if(d.canFill&&!state.working)ops.append(btn('Подставить','primary',()=>confirmAction('Подставить ответ?','Изменится поле текущего вопроса. Сайт может сразу сохранить выбор. Кнопки проверки и отправки приложение не нажимает.','Подставить',()=>send('fill',{id:d.key}))));
   }
   if(!d.canFill&&d.canFind&&!state.working)ops.append(btn('Открыть № '+d.number,'outline',()=>send('find',{id:d.key})));
-  if((hasError||d.pending)&&!state.working)ops.append(btn('Повторить сейчас','outline',()=>send('retry',{id:d.key})));
+  if((hasError||d.pending)&&!state.working){
+    if(!state.retry)ops.append(btn(group.length>1&&d.pending?'Повторить оставшиеся':'Повторить сейчас','outline',()=>send('retry',{id:d.key})));
+    else if(state.ai?.ocRetry&&!state.ai.backup&&['free','key'].includes(state.ai.provider))
+      ops.append(btn('Подключить резерв','outline',()=>studio.openSettings('ai')));
+  }
   if(solo)ops.append(btn('Копировать ответ','outline',()=>copy(d.answers[0].answer)));
   if(!hasError&&!d.agreed&&!d.pending)card.append(el('p','', 'Выберите ответ самостоятельно. Автозаполнение отключено.'));
   card.append(ops);target.append(card);

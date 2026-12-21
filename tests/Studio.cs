@@ -93,10 +93,24 @@ namespace Cdz {
       var route=new List<string>();
       var problem="limit";
       try{
+        data.cooldown=DateTime.UtcNow.AddHours(6);
+        var saved=new Answer{model=Models.Mimo,answer="4",why="Сложение."};
+        var completed=new Draft{key="already-ready",group="pending-before-reserve",question=new Question{body="Сколько будет 2 + 2?"}};
+        completed.answers.Add(saved);
+        var queued=new Draft{key="waiting",group=completed.group,pending=true,question=new Question{body="Сколько будет 2 + 3?"}};
+        data.drafts.AddRange(new[]{completed,queued});
+        askGroup=(model,qs,token)=>{
+          route.Add(model);
+          if(qs.Count!=1||qs[0]!=queued.question)throw new InvalidOperationException("Unexpected question in reserve");
+          return new List<Answer>{new Answer{model=model,answer="5",why="Сложение."}};
+        };
+        Save();Send();
+        await WaitJs("state.retry&&$('saveZai').textContent==='Подключить резерв'","offer reserve during an OpenCode pause");
         await Js("$('zaiKey').value='DEMO_'+String(6).repeat(21);$('saveZai').click()");
-        await WaitJs("state.ai.hasZaiKey&&!$('zaiKey').value&&!state.ai.backup&&!JSON.stringify(state).includes('DEMO_')&&!JSON.stringify(localStorage).includes('DEMO_')","reserve key private, separate opt-in");
+        await WaitJs("state.ai.hasZaiKey&&!$('zaiKey').value&&state.ai.backup&&!state.retry&&!state.working&&!JSON.stringify(state).includes('DEMO_')&&!JSON.stringify(localStorage).includes('DEMO_')","first reserve key enables fallback without exposing the key");
+        Expect(route.SequenceEqual(new[]{Models.ZaiText})&&queued.answers.Single().answer=="5"&&!queued.pending&&ReferenceEquals(completed.answers.Single(),saved),"resume queued questions through the reserve without touching completed answers");
         Expect(Models.KeyValid(Data.Load().zaiKey)&&!Encoding.UTF8.GetString(File.ReadAllBytes(Data.State)).Contains("DEMO_"),"protected backup key");
-        await Js("$('zaiBackup').click()");
+        data.drafts.Clear();data.cooldown=DateTime.MinValue;route.Clear();Save();Send();
         await WaitJs("state.ai.backup&&!state.ai.usingZai&&$('sourcePrivacy').textContent.includes('Z.ai')","reserve disclosure");
         data.attemptDay="2001-02-03";data.ocAttempts=99;data.zaiAttempts=88;
         askWritten=(model,q,cancel)=>{

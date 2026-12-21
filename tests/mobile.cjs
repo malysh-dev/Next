@@ -205,6 +205,11 @@ async function main(){
   await action('collect');await action('batch',{numbers:[1,2],anonymous:true,value:true});
   check(asks.at(-1).model==='google/gemma-4-26b-a4b-it:free'&&writes===6,'alternate guest model recovers unavailable service');
   await action('aiProvider',{text:'key'});
+  const revision=state().reviewRevision,historySize=state().drafts.length;
+  port({type:'site',page:'mock',host:'uchebnik.mos.ru',inTest:true,exam:true});
+  check(state().reviewRevision===revision&&!!state().lastDraft,'same exam keeps review');
+  port({type:'site',page:'chemistry',host:'uchebnik.mos.ru',inTest:true,exam:true});
+  check(state().reviewRevision===revision+1&&!state().lastDraft&&state().drafts.length===historySize,'new exam clears selection but keeps history');
   port({type:'site',page:'',host:'school.mos.ru',inTest:false,exam:false});
   const requestsAtLimit=asks.length;willLimit=true;
   await action('write',{id:stored.notes[0].id});

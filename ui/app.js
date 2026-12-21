@@ -55,13 +55,14 @@ function reviewList(id){
 function result(){
   const d=state.drafts.find(x=>x.key===current),target=$('results');target.replaceChildren();
   const group=sameGroup(d?.group);
-  const last=!current&&!state.split&&!state.working&&!image&&!$('body').value.trim()?sameGroup(state.drafts[0]?.group):[];
+  const last=!current&&!state.examPage&&!state.split&&!state.working&&!image&&!$('body').value.trim()?sameGroup(state.drafts[0]?.group):[];
   show('lastReview',last.length>1&&last.some(entry=>entry.displayAnswer));
   if(!$('lastReview').hidden){
     $('lastReviewLabel').textContent=completeCount(last)+' · '+last[0].created;
     $('lastReview').onclick=()=>reviewList(last[0].group);
   }
   show('batchSummary',group.length>0);
+  if(!group.length)$('batchSummary').replaceChildren();
   if(group.length){
     const choices=el('div','nums');
     for(const entry of group){
@@ -316,7 +317,13 @@ function receive(e){
     if(m.images)toast("В документе есть рисунки. Если они важны, приложите снимок.");
   }
   if(m.type==='state'){
-    if(m.lastDraft!==state.lastDraft&&m.lastDraft)current=m.lastDraft;
+    const changed=state.reviewRevision!==undefined&&state.reviewRevision!==m.reviewRevision;
+    if(changed){
+      for(const id of ['batchModal','reviewModal','fillModal','historyModal'])if($(id).open)$(id).close();
+      $('editor').removeAttribute('data-key');
+      state=m;
+      setQuestion();
+    }else if(m.lastDraft!==state.lastDraft&&m.lastDraft)current=m.lastDraft;
     if(current&&!m.drafts.some(d=>d.key===current))current='';
     state=m;studio.syncState(m);render();shelf.ready();
   }

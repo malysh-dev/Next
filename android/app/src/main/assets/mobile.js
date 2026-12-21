@@ -11,7 +11,7 @@
   let cfg={hourly:true,prepare:false,mode:'both',provider:'disabled',fontSize:19,theme:'glass',lastCheck:'',lastGood:'',
     memos:{},days:[],notes:[],items:[],drafts:[],cooldown:0,zaiCooldown:0,backup:false,ocAttempts:0,zaiAttempts:0,attemptDay:'',alerts:{newAlerts:true,solutionAlerts:true,reminder:false,quiet:true,remindAt:'16:00',quietFrom:'22:00',quietTo:'08:00'}};
   const info={ready:false,visible:true,connected:false,split:false,host:'',inTest:false,openTab:false,selected:'',scanning:false,working:false,
-    stage:'scan',notice:'Загружаем задания…',lastDraft:'',waitText:'',progress:0,total:0};
+    reviewRevision:0,stage:'scan',notice:'Загружаем задания…',lastDraft:'',waitText:'',progress:0,total:0};
   const ai={hasKey:false,hasZaiKey:false,status:'',error:false};
   const mimo='mimo-v2.6-flash-free',hy='hy4-flash-free';
   const selected=()=>cfg.mode==='mimo'?[mimo]:cfg.mode==='hy'?[hy]:[mimo,hy];
@@ -481,7 +481,9 @@
   }
   async function oneQuestion(){
     if(!exam||busy()){say('Откройте вопрос теста в МЭШ.');return}
+    const revision=info.reviewRevision;
     const q=await call('read',{page:exam});
+    if(revision!==info.reviewRevision)return;
     stampNow='';
     if(q.state!=='ok'||!valid(q)){
       say(q.state==='image'?'В вопросе есть графика. Приложите снимок задания.':q.state==='blocked'?'Чтение ограничено на странице МЭШ.':'Условие не удалось выделить. Введите его вручную.');return;
@@ -779,7 +781,7 @@
   host.addEventListener('message',({data:m})=>{
     if(m.type==='reply'){callbacks.get(m.ticket)?.(m);callbacks.delete(m.ticket);return}
     if(m.type==='site'){
-      if(m.page!==exam){guestPlan=null;stampNow='';preview=null}
+      if(m.page!==exam){guestPlan=null;stampNow='';preview=null;info.lastDraft='';info.reviewRevision++}
       exam=m.page;info.host=m.host;info.inTest=m.inTest;info.openTab=m.exam;info.examPage=!!exam;
       if(loaded)render();return;
     }

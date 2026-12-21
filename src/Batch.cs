@@ -189,7 +189,7 @@ namespace Cdz {
     }
     async Task SubmitBatch(int[] numbers,bool fill=false,bool anonymous=false){
       if(!anonymous&&!RequireAI())return;
-      if(working||collected.Count==0||numbers==null||ExamKey()!=collectedPage){Toast("Откройте исходную работу и соберите вопросы заново.");return;}
+      if(working||collectedPage==""||collected.Count==0||numbers==null||ExamKey()!=collectedPage){Toast("Откройте исходную работу и соберите вопросы заново.");return;}
       guestGroup="";
       var selectedQs=collected.Where(q=>numbers.Contains(q.number)).GroupBy(DraftKey).Select(g=>g.First()).ToList();
       if(selectedQs.Count==0)return;

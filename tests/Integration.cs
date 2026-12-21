@@ -378,6 +378,18 @@ namespace Cdz {
       await test.CoreWebView2.ExecuteScriptAsync("document.querySelector('section').innerHTML='<p>Доступ ограничен</p>'");
       var denied=Data.Read<Reading>(await test.CoreWebView2.ExecuteScriptAsync(Data.FileText("question")));
       Expect(denied.state=="blocked"&&(await PagerRead()).total==0,"site warning stops extraction");
+      int historyCount=data.drafts.Count;
+      ShowDraft(data.drafts[0].key);
+      await WaitJs("!!current&&!$('batchSummary').hidden","first test review visible");
+      await Js("reviewList(state.drafts[0].group)");
+      await test.CoreWebView2.ExecuteScriptAsync("history.pushState(null,'','#question2')");
+      await Task.Delay(250);
+      Expect(await Js("!!current&&$('reviewModal').open")=="true","same test navigation keeps review");
+      await test.CoreWebView2.ExecuteScriptAsync("history.pushState(null,'','/exam/chemistry')");
+      await WaitJs("!current&&!$('body').value&&!$('results').childElementCount&&$('batchSummary').hidden&&!$('reviewModal').open&&!$('collect').hidden","new exam clears previous review and offers collection");
+      Expect(lastDraft==""&&collectedPage==""&&data.drafts.Count==historyCount,"new exam invalidates preview without deleting history");
+      Send();await Task.Delay(150);
+      Expect(await Js("!current&&$('batchSummary').hidden")=="true","refresh does not restore stale results");
       Console.WriteLine("PASS "+passed);Close();
 #endif
     }

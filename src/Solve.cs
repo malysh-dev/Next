@@ -12,9 +12,9 @@ namespace Cdz {
     bool OnExam(){return split&&Host(Browser)=="uchebnik.mos.ru"&&Browser.Source.AbsolutePath.StartsWith("/exam/");}
     async Task ReadQuestion(){
       if(!OnExam()){Toast("Откройте вопрос теста в Библиотеке МЭШ или вставьте условие слева.");return;}
-      var view=Browser;
+      var view=Browser;int revision=reviewRevision;
       var q=Data.Read<Reading>(await view.CoreWebView2.ExecuteScriptAsync(Data.FileText("question")));
-      if(view!=Browser||!OnExam()||q==null)return;
+      if(revision!=reviewRevision||view!=Browser||!OnExam()||q==null)return;
       if(q.state!="ok"){
         sourceStamp="";
         Toast(q.state=="blocked"?"МЭШ ограничила чтение. Вопрос не извлечён.":q.state=="image"?"В вопросе есть графика. Вставьте снимок области задания.":"Не удалось выделить вопрос. Вставьте текст или фрагмент экрана.");Send();return;

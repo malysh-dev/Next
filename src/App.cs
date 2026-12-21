@@ -245,14 +245,21 @@ namespace Cdz {
         else key.DeleteValue("CdzDesk",false);
       }}
     }
+    string reviewPage="";
+    int reviewRevision;
     void Send(){
       if(closed||ui.CoreWebView2==null||Host(ui)!=Data.UiHost)return;
+      string page=ExamKey();
+      if(page!=reviewPage){
+        reviewPage=page;reviewRevision++;
+        lastDraft="";sourceStamp="";guestGroup="";collectedPage="";collected.Clear();
+      }
       displayedHour=MoscowHour;
       displayedPause=PauseStatus;
       SendNotes();RefreshWidget();
       var drafts=data.drafts.Select(d=>new {d.key,d.label,d.created,d.pending,d.answers,d.group,d.question.number,agreed=Models.Consensus(d),canFill=CanCompare&&Models.Consensus(d)!=""&&d.question.stamp!=""&&d.question.stamp==sourceStamp&&OnExam(),
         displayAnswer=Models.Display(d),canFind=OnExam()&&d.question.number>0&&d.question.stamp==QuestionStamp(d.question)});
-      ui.CoreWebView2.PostWebMessageAsJson(Data.Pack(new {type="state",ready,notice,stage,connected,split,focusReview,inTest,scanning,working,selected,progress,total,lastDraft,waitText,
+      ui.CoreWebView2.PostWebMessageAsJson(Data.Pack(new {type="state",reviewRevision,ready,notice,stage,connected,split,focusReview,inTest,scanning,working,selected,progress,total,lastDraft,waitText,
         host=Host(Browser),openTab=test.Source!=null&&test.Source.AbsoluteUri!="about:blank",hourly=data.hourly,autoStart=AutoStart,
         guestGroup,guestRetry=PauseLabel(guestAt),retry=PauseLabel(NextAI),update=UpdateState(),
         data.alerts,ai=AIState(),visible=Visible,data.lastGood,data.lastCheck,items=data.items,drafts=drafts.ToList()}));
